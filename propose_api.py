@@ -11,6 +11,7 @@ import sys
 
 import claude_ai
 import entries
+import goals
 import propose_ai
 from web import ApiError, bad_request, parse_time
 
@@ -18,14 +19,21 @@ MAX_TEXT = 2000
 SAVE_SOURCES = ("typed", "photo")
 
 
-def current_plan(conn, now):
-    """The GET /api/plan answer, or None when the plan module is not there yet."""
-    try:
-        import plan
-    except ImportError:
-        return None
-    info = getattr(plan, "get_plan", None) or getattr(plan, "plan_info", None)
-    return info(conn, now) if info else None
+def _links_and_line(conn, fields: dict, kind, goal_list: list, *, is_patch: bool) -> dict:
+    """Claude's fields with their links checked against the goals: a link that cannot stand is
+    taken off, the rest stay. While there are no goals there is no link and no line (a create
+    gets an empty line, a patch carries none)."""
+    fields = dict(fields)
+    if not goal_list:
+        fields.pop("goals", None)
+        if is_patch:
+            fields.pop("line", None)
+        else:
+            fields["line"] = ""
+        return fields
+    if "goals" in fields or not is_patch:
+        fields["goals"] = goals.check_links(conn, fields.get("goals"), strict=False, kind=kind)
+    return fields
 
 
 def _public(entry: dict) -> dict:
@@ -42,7 +50,7 @@ def _fields(value) -> dict:
 
 # ---------- checking Claude's answer ----------
 
-def check_choice(choice, entry: dict, now: str):
+def check_choice(conn, choice, entry: dict, now: str, goal_list: list):
     """The choice with its rule-breaking options left out, or None (spec/api.md, "choice")."""
     if not isinstance(choice, dict):
         return None
@@ -57,6 +65,7 @@ def check_choice(choice, entry: dict, now: str):
             continue
         try:
             patch = _fields(option.get("patch"))
+            patch = _links_and_line(conn, patch, patch.get("kind") or entry.get("kind"), goal_list, is_patch=True)
             entries.validate_entry(dict(entry, **patch), now=now)
         except ApiError:
             continue
@@ -72,8 +81,11 @@ def check_choice(choice, entry: dict, now: str):
     return {"question": question.strip(), "guess": new_guess, "options": kept}
 
 
-def check_proposal(conn, p, *, default_at: str, now: str) -> dict:
-    """One proposal, checked like a hand-made entry. Raises ApiError when it breaks a rule."""
+def check_proposal(conn, p, *, default_at: str, now: str, goal_list: list | None = None) -> dict:
+    """One proposal, checked like a hand-made entry, its links against the goals. Raises ApiError
+    when it breaks a rule."""
+    if goal_list is None:
+        goal_list = goals.list_goals(conn)
     if not isinstance(p, dict):
         raise ApiError(400, "bad_request", "a proposal must be an object")
     why = p.get("why") if isinstance(p.get("why"), str) else ""
@@ -81,14 +93,18 @@ def check_proposal(conn, p, *, default_at: str, now: str) -> dict:
         fields = _fields(p.get("entry"))
         if fields.get("at") in (None, ""):
             fields["at"] = default_at
+        fields = _links_and_line(conn, fields, fields.get("kind"), goal_list, is_patch=False)
         clean = entries.validate_entry(fields, now=now)
-        return {"op": "create", "entry": clean, "why": why.strip(),
-                "choice": check_choice(p.get("choice"), clean, now)}
+        choice = check_choice(conn, p.get("choice"), clean, now, goal_list)
+        clean["goals"] = goals.show_links(conn, clean["goals"], clean["at"], goals=goal_list)
+        return {"op": "create", "entry": clean, "why": why.strip(), "choice": choice}
     if p.get("op") == "update":
         entry_id = p.get("id")
         if not isinstance(entry_id, int) or isinstance(entry_id, bool):
             raise ApiError(400, "bad_request", "an update needs the id of an entry")
         patch = _fields(p.get("patch"))
+        before = entries.get_entry(conn, entry_id)
+        patch = _links_and_line(conn, patch, patch.get("kind") or before["kind"], goal_list, is_patch=True)
         if not patch:
             raise ApiError(400, "bad_request", "an update must change something")
         before, after = entries.preview_update(conn, entry_id, patch)
@@ -103,9 +119,10 @@ def check_answer(conn, answer: dict, *, default_at: str, now: str) -> dict:
     if not isinstance(proposals, list):
         raise ApiError(502, "claude_error", "Claude's answer was not in the expected format. Try again.")
     out, dropped = [], 0
+    goal_list = goals.list_goals(conn)
     for p in proposals:
         try:
-            out.append(check_proposal(conn, p, default_at=default_at, now=now))
+            out.append(check_proposal(conn, p, default_at=default_at, now=now, goal_list=goal_list))
         except ApiError as e:
             dropped += 1
             print("propose: left out a proposal (%s): %.300r" % (e.message, p), file=sys.stderr, flush=True)
@@ -144,7 +161,7 @@ def propose(req):
         bad_request("Type or dictate what you ate, drank or did, or add a photo.")
     try:
         answer, elapsed_ms = propose_ai.ask_claude(text=text, jpeg=jpeg, photo_time=photo_time, now=now,
-                                                   plan=current_plan(req.conn, now),
+                                                   goals=goals.list_goals(req.conn),
                                                    entries=entries.list_entries(req.conn))
     except claude_ai.ClaudeError as e:
         raise ApiError(e.status, e.code, e.message)

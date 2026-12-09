@@ -5,8 +5,8 @@ Two ways to get an answer, chosen by the environment:
 - `HEALTH_CLAUDE_STUB` set: answers come from that JSON file (spec/claude-stub.md). The file is
   read again at every call. Claude Code is never started and the Agent SDK is never imported.
 - not set: the installed Claude Code runs through the Claude Agent SDK, with no built-in tools,
-  none of the user's settings, no saved transcript, in an empty temporary folder. A proposal
-  must match a JSON schema; a question gets one read-only SQL tool.
+  none of the user's settings, no saved transcript, in an empty temporary folder. A proposal and
+  a suggestion of goals must match a JSON schema; a question gets one read-only SQL tool.
 
 Either way the caller builds the real prompt and checks the real answer; only the hop to
 Claude differs. Failures come back as ClaudeError with the API's error code and status.
@@ -187,13 +187,14 @@ def _stub_reply(purpose: str, prompt_text: str, has_photo: bool, timeout_s: floa
 # ---------- what callers use ----------
 
 def propose(system_prompt: str, user_text: str, *, jpeg: bytes | None, schema: dict,
-            timeout_s: float = 45.0) -> dict:
-    """Claude's structured answer to a proposal call. Raises ClaudeError."""
+            timeout_s: float = 45.0, purpose: str = "propose") -> dict:
+    """Claude's structured answer to a proposal call, or (purpose "goals") to a suggestion of
+    goals from notes. Raises ClaudeError."""
     if stub_path():
-        reply = _stub_reply("propose", system_prompt + "\n\n" + user_text, jpeg is not None, timeout_s)
+        reply = _stub_reply(purpose, system_prompt + "\n\n" + user_text, jpeg is not None, timeout_s)
         structured = reply.get("structured")
         if not isinstance(structured, dict):
-            raise other_failure("the stub reply for propose has no structured answer.")
+            raise other_failure("the stub reply for %s has no structured answer." % purpose)
         return structured
     content = [{"type": "text", "text": user_text}]
     if jpeg is not None:
@@ -362,19 +363,25 @@ def classify(detail: str, kind: str | None = None, status: int | None = None) ->
     return other_failure(detail or "unknown failure")
 
 
-# ---------- what Claude is told about the plan ----------
+# ---------- what Claude is told about the user's goals ----------
 
-_PLAN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spec", "plan.md")
+KIND_WORDS = {"more": "do more", "less": "do less", "number": "a number to log"}
 
 
-def plan_rules() -> str:
-    """The plan's rules as Claude is told them: spec/plan.md, the plan's own page."""
-    try:
-        with open(_PLAN_FILE, encoding="utf-8") as f:
-            text = f.read()
-    except OSError:
-        text = ("A 90-day plan to bring triglycerides down. Diet priorities: cut sugary drinks and added sugar; "
-                "halve refined carbs; no alcohol; fatty fish twice a week; replace fried food; avoid large late "
-                "meals. Exercise: brisk aerobic Mon, Wed, Sun, a longer session Sat, strength Tue and Fri, an "
-                "easy walk after dinner every day.")
-    return text.replace("# The plan the app follows", "").strip()
+def goals_text(goals: list[dict]) -> str:
+    """The user's goals as Claude is told them, in the user's order: id, name, kind, target, unit
+    and their own words for what counts. The app has no plan of its own beyond these."""
+    if not goals:
+        return "The user has no goals yet."
+    lines = []
+    for g in goals:
+        if g.get("kind") == "number":
+            head = "- goal id %s: %s (%s, in %s; %s)" % (g["id"], g["name"], KIND_WORDS["number"], g["unit"],
+                                                         {"down": "lower is better", "up": "higher is better"}
+                                                         .get(g.get("direction"), "either way"))
+        else:
+            head = "- goal id %s: %s (%s: %s)" % (g["id"], g["name"], KIND_WORDS.get(g.get("kind"), g.get("kind")),
+                                                  g.get("rule") or "%s %s a week" % (g.get("target"), g.get("unit")))
+        counts = (g.get("counts") or "").strip()
+        lines.append(head + (". What counts, in the user's words: " + counts if counts else ""))
+    return "\n".join(lines)

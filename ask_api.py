@@ -6,20 +6,11 @@ from __future__ import annotations
 import ask_ai
 import claude_ai
 import entries
+import goals
 from web import ApiError, bad_request
 
 MAX_QUESTION = 1000
 MAX_ANSWER = 4000
-
-
-def current_plan(conn, now):
-    """The GET /api/plan answer, or None when the plan module is not there yet."""
-    try:
-        import plan
-    except ImportError:
-        return None
-    info = getattr(plan, "get_plan", None) or getattr(plan, "plan_info", None)
-    return info(conn, now) if info else None
 
 
 def clean_history(value) -> list[dict]:
@@ -46,7 +37,7 @@ def ask(req):
     history = clean_history(body.get("history"))
     try:
         return ask_ai.answer(question=question, history=history, entries=entries.all_entries(req.conn),
-                             plan=current_plan(req.conn, req.now), plan_rules=claude_ai.plan_rules(), now=req.now)
+                             goals=goals.list_goals(req.conn), now=req.now)
     except claude_ai.ClaudeError as e:
         raise ApiError(e.status, e.code, e.message)
 
