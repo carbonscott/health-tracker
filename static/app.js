@@ -717,9 +717,9 @@
       if (it.end === 'ended') {
         var mid = 'mins-' + ctx.key + '-' + it.i, eid = mid + '-err';
         var mIn = h('input', { id: mid, class: 'input', type: 'number', min: '1', max: '300', step: '1', inputmode: 'numeric', value: it.mins, 'aria-describedby': eid, style: 'width: 120px',
-          onchange: function () { it.mins = mIn.value; it.minsErr = ''; ctx.rerender(); } });
-        art.appendChild(h('div', { class: 'col g6' }, [h('label', { for: mid, class: 'label', text: 'How many minutes?' }), mIn,
-          h('p', { id: eid, class: 'err s', role: 'alert', text: it.minsErr })]));
+          oninput: function () { it.mins = mIn.value; it.minsErr = ''; minsErrP.textContent = ''; refresh(); } });
+        var minsErrP = h('p', { id: eid, class: 'err s', role: 'alert', text: it.minsErr });
+        art.appendChild(h('div', { class: 'col g6' }, [h('label', { for: mid, class: 'label', text: 'How many minutes?' }), mIn, minsErrP]));
       }
       if (it.pace) {
         art.appendChild(h('fieldset', null, [
@@ -729,21 +729,28 @@
         ]));
       }
     }
-    var chips;
-    if (it.ask) {
-      var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
-      if (it.end === 'going') chips = [chip('Timer running since ' + clock(e.at), 'plain')];
-      else if (it.end === 'unknown') chips = [chip('No duration', 'plain')];
-      else if (!(m >= 1 && m <= 300)) chips = [chip('Minutes needed', 'plain')];
-      else if (e.counts_as === 'aerobic') chips = [chip('Aerobic ' + (c.aerobic + (inWeek(e.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
-      else if (e.counts_as === 'dinner_walk') chips = [chip('Dinner walk', 'on')];
-      else chips = [chip('Easy walk, ' + m + ' min', 'plain')];
-    } else {
-      chips = previewChips(it, e);
+    // The tag and the line follow the answers as they are typed, without redrawing the card.
+    var chipsBox = h('div', { class: 'chips' }), lineP = h('p', { class: 'p' });
+    art.appendChild(chipsBox); art.appendChild(lineP);
+    function refresh() {
+      var now = it.op === 'create' ? finalOf(it).data : Object.assign({}, p.entry, finalOf(it).data), chips;
+      if (it.ask) {
+        var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
+        if (it.end === 'going') chips = [chip('Timer running since ' + clock(now.at), 'plain')];
+        else if (it.end === 'unknown') chips = [chip('No duration', 'plain')];
+        else if (!(m >= 1 && m <= 300)) chips = [chip('Minutes needed', 'plain')];
+        else if (now.counts_as === 'aerobic') chips = [chip('Aerobic ' + (c.aerobic + (inWeek(now.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
+        else if (now.counts_as === 'dinner_walk') chips = [chip('Dinner walk', 'on')];
+        else chips = [chip('Easy walk, ' + m + ' min', 'plain')];
+      } else {
+        chips = previewChips(it, now);
+      }
+      clear(chipsBox); chips.forEach(function (x) { chipsBox.appendChild(x); });
+      show(chipsBox, chips.length > 0);
+      lineP.textContent = now.line || '';
+      show(lineP, !!now.line);
     }
-    if (chips.length) art.appendChild(h('div', { class: 'chips' }, chips));
-    if (e.kind === 'weight' && !e.line) { /* a weight needs no line */ }
-    if (e.line) art.appendChild(h('p', { class: 'p', text: e.line }));
+    refresh();
     if (p.why) art.appendChild(h('p', { class: 'why', text: 'Why: ' + p.why }));
     return art;
   }
@@ -771,21 +778,20 @@
 
   function undoSaved(saved, items) {
     // Take back what Save did: delete what it created, put corrections back as they were.
+    // Every request starts at once, in the tap itself: they touch different entries.
     var kept = items.filter(function (it) { return !it.removed; });
-    return saved.reduce(function (pr, e, i) {
+    return Promise.all(saved.map(function (e, i) {
       var it = kept[i];
-      return pr.then(function () {
-        if (it && it.op === 'update' && it.p.before) {
-          var b = it.p.before, back = {};
-          ['title', 'at', 'line', 'tags', 'counts_as', 'minutes', 'running', 'pounds'].forEach(function (k) { if (k in b && b[k] !== undefined) back[k] = b[k]; });
-          if (b.kind !== 'exercise') { delete back.counts_as; delete back.minutes; delete back.running; }
-          if (b.kind !== 'weight') delete back.pounds;
-          if (b.kind !== 'meal' && b.kind !== 'drink') delete back.tags;
-          return api('PATCH', '/api/entries/' + e.id, back);
-        }
-        return api('DELETE', '/api/entries/' + e.id);
-      });
-    }, Promise.resolve());
+      if (it && it.op === 'update' && it.p.before) {
+        var b = it.p.before, back = {};
+        ['title', 'at', 'line', 'tags', 'counts_as', 'minutes', 'running', 'pounds'].forEach(function (k) { if (k in b && b[k] !== undefined) back[k] = b[k]; });
+        if (b.kind !== 'exercise') { delete back.counts_as; delete back.minutes; delete back.running; }
+        if (b.kind !== 'weight') delete back.pounds;
+        if (b.kind !== 'meal' && b.kind !== 'drink') delete back.tags;
+        return api('PATCH', '/api/entries/' + e.id, back);
+      }
+      return api('DELETE', '/api/entries/' + e.id);
+    }));
   }
 
   function refreshWeek() {
@@ -1150,11 +1156,12 @@
   }
 
   function renderAsk() {
+    clearState($('ask-thread'));       // the shared state cards go back before the thread is redrawn
     var ol = clear($('ask-thread')), last = ASK.thread[ASK.thread.length - 1];
     Array.prototype.forEach.call(document.querySelectorAll('[data-ask]'), function (b) { b.disabled = ASK.busy; });
     $('ask-own').disabled = ASK.busy || $('own').value.trim() === '';
     ASK.thread.forEach(function (t) {
-      var li = h('li', { 'data-ask-id': String(t.id) }, [
+      var li = h('div', { role: 'listitem', 'data-ask-id': String(t.id) }, [
         h('div', { class: 'asked' }, [h('p', { class: 'kicker dark', text: 'You asked' }), h('p', { class: 'q', text: t.q })])
       ]);
       if (t.status === 'loading') {
@@ -1181,7 +1188,7 @@
       ol.appendChild(li);
     });
     if (navigator.onLine === false && !ASK.busy && !(last && last.status === 'error')) {
-      var off = h('li');
+      var off = h('div', { role: 'listitem' });
       ol.appendChild(off);
       putState(off, 'offline', { text: 'Ask stays off until the phone is back online.' });
     }
@@ -1202,10 +1209,14 @@
 
   // Claude's answer is short Markdown: a first line, then sections, lists and paragraphs.
   function inline(text, el) {
-    var re = /\*\*([^*]+)\*\*|`([^`]+)`/g, last = 0, m;
+    // **bold**, __bold__, *italic*, _italic_ and `code`
+    var re = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*?)\*|(^|[^A-Za-z0-9])_([^_\s][^_]*?)_(?![A-Za-z0-9])|`([^`]+)`/g, last = 0, m;
     while ((m = re.exec(text))) {
-      if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-      el.appendChild(m[1] ? h('strong', { text: m[1] }) : h('code', { text: m[2] }));
+      var before = text.slice(last, m.index) + (m[4] || '');
+      if (before) el.appendChild(document.createTextNode(before));
+      if (m[1] || m[2]) el.appendChild(h('strong', { text: m[1] || m[2] }));
+      else if (m[3] || m[5]) el.appendChild(h('em', { text: m[3] || m[5] }));
+      else el.appendChild(h('code', { text: m[6] }));
       last = re.lastIndex;
     }
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
@@ -1220,7 +1231,7 @@
       while (i < lines.length) {
         var l = lines[i].trim(), hm = /^(#{1,6})\s+(.*)$/.exec(l);
         if (hm) {
-          box.appendChild(inline(hm[2].replace(/\*\*/g, ''), h(first && hm[1].length <= 2 ? 'h2' : 'h3', { class: first && hm[1].length <= 2 ? 'h2' : null })));
+          box.appendChild(inline(hm[2], h(first && hm[1].length <= 2 ? 'h2' : 'h3', { class: first && hm[1].length <= 2 ? 'h2' : null })));
           i++; first = false; continue;
         }
         if (/^([-*•])\s+/.test(l) || /^\d+[.)]\s+/.test(l)) {
@@ -1234,7 +1245,7 @@
         var para = [];
         while (i < lines.length && !/^\s*(#{1,6}\s|[-*•]\s|\d+[.)]\s)/.test(lines[i])) { para.push(lines[i].trim()); i++; }
         var text = para.join(' ');
-        if (first && para.length === 1 && text.length <= 90 && blocks.length > 1) box.appendChild(inline(text.replace(/\*\*/g, ''), h('h2', { class: 'h2' })));
+        if (first && para.length === 1 && text.length <= 90 && blocks.length > 1) box.appendChild(inline(text, h('h2', { class: 'h2' })));
         else box.appendChild(inline(text, h('p')));
         first = false;
       }
