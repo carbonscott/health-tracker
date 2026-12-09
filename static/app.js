@@ -884,8 +884,8 @@
 
   // Chips of a proposal: its links, with this week's totals as they would be after Save.
   function previewChips(it, e) {
-    var links = e.goals || [];
-    if (it.op === 'update' && !(it.p.patch || {}).goals) links = (it.p.entry && it.p.entry.goals) || [];
+    // A correction: the server's preview of the entry as it would become, totals included.
+    var links = it.op === 'update' && it.p.entry ? it.p.entry.goals || [] : e.goals || [];
     return entryChips({ kind: e.kind, at: e.at || nowStr(), running: e.running, minutes: e.minutes, goals: links });
   }
 

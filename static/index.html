@@ -172,8 +172,8 @@
 <section aria-labelledby="gadd-h" class="col g8">
 <h2 id="gadd-h" class="h2">Add a goal</h2>
 
-<button class="b panel-btn" id="g-own-open" type="button" aria-expanded="false" aria-controls="g-own">
-<span class="grow col g2"><span class="t" id="g-own-title">Write your own</span><span class="w">Name it, set a weekly target, say what counts.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+<button class="b panel-btn" id="g-own-open" type="button" aria-expanded="false" aria-controls="g-own" aria-labelledby="g-own-title" aria-describedby="g-own-sub">
+<span class="grow col g2"><span class="t" id="g-own-title">Write your own</span><span class="w" id="g-own-sub">Name it, set a weekly target, say what counts.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
 </button>
 <form class="card col g12" id="g-own" novalidate hidden>
 <div class="field">
@@ -224,8 +224,8 @@
 </div>
 </form>
 
-<button class="b panel-btn" id="g-notes-open" type="button" aria-expanded="false" aria-controls="g-notes-panel">
-<span class="grow col g2"><span class="t">Suggest from my notes</span><span class="w">Paste a doctor's note or describe your aim. Claude suggests; you pick.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+<button class="b panel-btn" id="g-notes-open" type="button" aria-expanded="false" aria-controls="g-notes-panel" aria-labelledby="g-notes-title" aria-describedby="g-notes-sub">
+<span class="grow col g2"><span class="t" id="g-notes-title">Suggest from my notes</span><span class="w" id="g-notes-sub">Paste a doctor's note or describe your aim. Claude suggests; you pick.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
 </button>
 <div class="card col g12" id="g-notes-panel" hidden>
 <div class="field">
@@ -247,8 +247,8 @@
 <p class="err" id="g-sug-err" role="alert" hidden></p>
 </div>
 
-<button class="b panel-btn" id="g-common-open" type="button" aria-expanded="false" aria-controls="g-common-panel">
-<span class="grow col g2"><span class="t">Pick from common goals</span><span class="w">Six everyday goals. Each is added only when you tap Add.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+<button class="b panel-btn" id="g-common-open" type="button" aria-expanded="false" aria-controls="g-common-panel" aria-labelledby="g-common-title" aria-describedby="g-common-sub">
+<span class="grow col g2"><span class="t" id="g-common-title">Pick from common goals</span><span class="w" id="g-common-sub">Six everyday goals. Each is added only when you tap Add.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
 </button>
 <div class="card list-card" id="g-common-panel" hidden>
 <ul class="rlist" id="g-common"></ul>

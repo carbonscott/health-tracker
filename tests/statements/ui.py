@@ -18,31 +18,43 @@ from st import Server, acc  # noqa: F401
 TZ = "America/Los_Angeles"
 expect.set_options(timeout=8000)
 
-# The Wednesday of the mockup's Today board (spec/mockup/Main.dc.html), as entries.
-START = "2026-12-07"
+# The goals of the mockup's Today, a week in (spec/mockup/Week.dc.html), in its order: five
+# common goals by their key, two written by hand, and the weight. Added on the Monday.
+GOALS = ["brisk", "strength", "dinnerwalk", "fish", "drinks",
+         {"name": "Refined carbs", "kind": "less", "target": 3, "unit": "big portions",
+          "counts": "A full bowl of white rice, white bread or noodles. Half a bowl or less does not count."},
+         {"name": "Alcohol", "kind": "less", "target": 0, "unit": "drinks", "counts": "Beer, wine and spirits."},
+         "weight"]
+GOALS_SINCE = "2026-12-07T07:00"
+# Reminders added from the ideas of these goals (by the goal's name): they give the board's
+# dashed cells, and the Dinner walk is the one due on Wednesday evening.
+REMINDERS = ["Brisk walking", "Strength", "Dinner walk"]
+
+# The Wednesday of the mockup's board 3, as entries. A link names its goal: (name, amount).
 WEDNESDAY = [
     {"kind": "weight", "at": "2026-12-07T07:05", "pounds": 188.6},
-    {"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 18 min", "counts_as": "aerobic", "minutes": 18},
-    {"kind": "exercise", "at": "2026-12-07T19:40", "title": "Easy walk after dinner, 12 min", "counts_as": "dinner_walk", "minutes": 12, "source": "tap"},
+    {"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 18 min", "minutes": 18, "goals": [("Brisk walking", 18)]},
+    {"kind": "exercise", "at": "2026-12-07T19:40", "title": "Walk after dinner", "source": "tap", "goals": [("Dinner walk", 1)]},
     {"kind": "weight", "at": "2026-12-08T07:00", "pounds": 188.0},
-    {"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength circuit, one round", "counts_as": "strength", "minutes": 20},
+    {"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength session", "minutes": 20, "goals": [("Strength", 1)]},
     {"kind": "weight", "at": "2026-12-09T07:10", "pounds": 187.4},
-    {"kind": "meal", "at": "2026-12-09T07:35", "title": "Two eggs, whole-grain toast, black coffee", "tags": ["added_sugar:none", "whole_grain"]},
+    {"kind": "meal", "at": "2026-12-09T07:35", "title": "Two eggs, whole-grain toast, black coffee"},
     {"kind": "meal", "at": "2026-12-09T12:25", "title": "Salmon sashimi (7 slices), seaweed salad, miso soup, half bowl of white rice",
-     "tags": ["fatty_fish", "refined_carbs:small"], "line": "Seven slices is about one fish serving. The rice stayed at half a bowl.", "source": "photo"},
-    {"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz", "tags": ["added_sugar:high"],
-     "line": "First sweet drink this week. Sugary drinks are the first cut on your plan; unsweetened tea keeps the habit without the sugar."},
-    {"kind": "exercise", "at": "2026-12-09T17:45", "title": "Brisk walk, 22 min, 1.2 mi", "counts_as": "aerobic", "minutes": 22, "source": "photo",
-     "line": "Read from your watch screenshot. 3.3 mph counts as brisk."},
-    {"kind": "meal", "at": "2026-12-09T19:05", "title": "Chicken and broccoli stir-fry, half bowl of brown rice", "tags": ["added_sugar:none", "whole_grain"],
-     "line": "On plan. Dinner finished before 7:30, so it is not a late meal."},
+     "goals": [("Fish", 1)], "line": "Seven slices is about one serving. Half a bowl of rice is under your Refined carbs line.", "source": "photo"},
+    {"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz", "goals": [("Sugary drinks", 1)],
+     "line": "Your first sugary drink this week. Unsweetened tea keeps the habit without the sugar."},
+    {"kind": "exercise", "at": "2026-12-09T17:45", "title": "Brisk walk, 22 min, 1.2 mi", "minutes": 22, "source": "photo",
+     "goals": [("Brisk walking", 22)], "line": "Read from your watch screenshot. 3.3 mph counts as brisk."},
+    {"kind": "meal", "at": "2026-12-09T19:05", "title": "Chicken and broccoli stir-fry, half bowl of brown rice",
+     "line": "None of your goals covers this. Brown rice isn't on your Refined carbs list."},
 ]
 
 
 class UITest(unittest.TestCase):
     WIDTH, HEIGHT = 390, 844           # a phone
     NOW = "2026-12-09T19:40"           # what the page's clock says, on the user's wall clock
-    START = START                      # the plan's start date, or None for a first run
+    GOALS = GOALS                      # goals that exist before the page opens ([] for a first open)
+    REMINDERS = REMINDERS              # reminders added from the ideas of these goals
     LOG = WEDNESDAY                    # entries that exist before the page opens
     OPEN = True                        # open the page in setUp
 
@@ -57,10 +69,15 @@ class UITest(unittest.TestCase):
         self.srv = Server()
         self.addCleanup(self.srv.close)
         self.srv.start()
-        if self.START:
-            self.srv.start_plan(self.START)
+        self.goal_ids = {}
+        for g in self.GOALS:
+            made = self.srv.goal(g, now=GOALS_SINCE)
+            self.goal_ids[made["name"]] = made["id"]
+        ideas = self.srv.get("/api/reminders/ideas").json()["ideas"] if self.REMINDERS else []
+        for name in self.REMINDERS:
+            self.srv.remind({"goal_id": [i for i in ideas if i["goal"] == name][0]["goal_id"]})
         for e in self.LOG:
-            self.srv.create(e)
+            self.srv.create(self.with_ids(e))
         self.base = "http://127.0.0.1:%d" % self.srv.port
         self.context = self.browser.new_context(viewport={"width": self.WIDTH, "height": self.HEIGHT},
                                                 timezone_id=TZ, locale="en-US")
@@ -106,7 +123,7 @@ class UITest(unittest.TestCase):
         """The element of one screen (data-screen); it must be the one that is showing."""
         loc = self.page.locator('[data-screen="%s"]' % name)
         expect(loc, "the %s screen should be showing" % name).to_be_visible()
-        for other in ("today", "tell", "review", "photo", "ask", "reminders"):
+        for other in ("today", "goals", "tell", "review", "photo", "ask", "reminders"):
             if other != name:
                 expect(self.page.locator('[data-screen="%s"]' % other),
                        "only one screen shows at a time (%s is showing, so %s must not)" % (name, other)).to_be_hidden()
@@ -152,6 +169,13 @@ class UITest(unittest.TestCase):
         """The section or article that holds this heading."""
         h = self.page.get_by_role("heading", name=heading)     # looked for inside each candidate
         return scope.locator("section, article, form").filter(has=h).last
+
+    def with_ids(self, entry):
+        """An entry whose links name their goals, as the request carries it: with the goals' ids."""
+        e = dict(entry)
+        if "goals" in e:
+            e["goals"] = [{"id": self.goal_ids[name], "amount": amount} for name, amount in e["goals"]]
+        return e
 
     # -- what the server holds
     def entries(self, **where):
