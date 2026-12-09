@@ -788,22 +788,16 @@
   }
 
   function undoSaved(saved, items) {
-    // Take back what Save did: delete what it created, put corrections back as they were.
+    // Take back what Save did, in one request that is all or nothing: delete what it created,
+    // and put each corrected entry back exactly as it was (its ai mark and source included).
     var kept = items.filter(function (it) { return !it.removed; });
-    return saved.reduce(function (pr, e, i) {
+    var del = [], restore = [];
+    saved.forEach(function (e, i) {
       var it = kept[i];
-      return pr.then(function () {
-        if (it && it.op === 'update' && it.p.before) {
-          var b = it.p.before, back = {};
-          ['title', 'at', 'line', 'tags', 'counts_as', 'minutes', 'running', 'pounds'].forEach(function (k) { if (k in b && b[k] !== undefined) back[k] = b[k]; });
-          if (b.kind !== 'exercise') { delete back.counts_as; delete back.minutes; delete back.running; }
-          if (b.kind !== 'weight') delete back.pounds;
-          if (b.kind !== 'meal' && b.kind !== 'drink') delete back.tags;
-          return api('PATCH', '/api/entries/' + e.id, back);
-        }
-        return api('DELETE', '/api/entries/' + e.id);
-      });
-    }, Promise.resolve());
+      if (it && it.op === 'update' && it.p.before) restore.push(it.p.before);
+      else del.push(e.id);
+    });
+    return api('POST', '/api/entries/restore', { 'delete': del, restore: restore });
   }
 
   function refreshWeek() {
