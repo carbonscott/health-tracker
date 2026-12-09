@@ -1,20 +1,21 @@
-"""Ask: a question and a follow-up with history are answered, and the database file is
-unchanged afterwards."""
+"""Ask: a question and a follow-up with history are answered with the user's goals as
+context, and the database file is unchanged afterwards."""
 
 import unittest
 
 import acc
 
-START = "2026-12-07"
+MONDAY = "2026-12-07T06:00"
 NOW = "2026-12-09T19:20"
+# each entry, and the goal it counts toward (name, amount), if any
 LOG = [
-    {"kind": "weight", "at": "2026-12-07T07:05", "pounds": 188.6},
-    {"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 18 min", "counts_as": "aerobic", "minutes": 18},
-    {"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength circuit, one round", "counts_as": "strength", "minutes": 20},
-    {"kind": "meal", "at": "2026-12-09T07:35", "title": "Zebra quinoa bowl with walnuts", "tags": ["added_sugar:none", "whole_grain"]},
-    {"kind": "meal", "at": "2026-12-09T12:25", "title": "Salmon sashimi (7 slices), half bowl of white rice", "tags": ["fatty_fish", "refined_carbs:small"]},
-    {"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz", "tags": ["added_sugar:high"]},
-    {"kind": "exercise", "at": "2026-12-09T17:45", "title": "Brisk walk, 22 min", "counts_as": "aerobic", "minutes": 22},
+    ({"kind": "weight", "at": "2026-12-07T07:05", "pounds": 188.6}, None),
+    ({"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 18 min", "minutes": 18}, ("Brisk walking", 18)),
+    ({"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength circuit, one round", "minutes": 20}, None),
+    ({"kind": "meal", "at": "2026-12-09T07:35", "title": "Zebra quinoa bowl with walnuts"}, None),
+    ({"kind": "meal", "at": "2026-12-09T12:25", "title": "Salmon sashimi (7 slices), half bowl of white rice"}, ("Fish", 1)),
+    ({"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz"}, None),
+    ({"kind": "exercise", "at": "2026-12-09T17:45", "title": "Brisk walk, 22 min", "minutes": 22}, ("Brisk walking", 22)),
 ]
 FIRST = "How am I doing this week?"
 FOLLOW_UP = "And compared with last week?"
@@ -26,9 +27,9 @@ class AskTest(unittest.TestCase):
         cls.srv = acc.Server()
         cls.addClassCleanup(cls.srv.close)
         cls.srv.start()
-        cls.srv.start_plan(START)
-        for e in LOG:
-            cls.srv.create(e)
+        cls.goals = {g["name"]: g for g in (cls.srv.goal("brisk", now=MONDAY), cls.srv.goal("fish", now=MONDAY))}
+        for e, counts in LOG:
+            cls.srv.create(dict(e, goals=[acc.link(cls.goals[counts[0]], counts[1])]) if counts else e)
 
     def ask(self, question, history=()):
         r = self.srv.post("/api/ask", {"question": question, "history": list(history), "now": NOW})
@@ -36,14 +37,16 @@ class AskTest(unittest.TestCase):
         return r.json()
 
     def first_answer(self):
-        self.srv.stub([{"for": "ask", "match": [FIRST],
-                        "sql": ["SELECT title FROM entries WHERE kind = 'meal' ORDER BY at"],
-                        "answer": "Three days in, you are mostly on plan. Your meals: {{sql:0}} (ref 7Q4-KITE)"}])
+        self.srv.stub(acc.plan_word_replies("ask") + [
+            {"for": "ask", "match": [FIRST],
+             "sql": ["SELECT title FROM entries WHERE kind = 'meal' ORDER BY at"],
+             "answer": "Three days in, most of your goals are on track. Your meals: {{sql:0}} (ref 7Q4-KITE)"}])
         return self.ask(FIRST)
 
     def test_a_question_is_answered_from_the_log(self):
         out = self.first_answer()
-        self.assertIn("Three days in, you are mostly on plan.", out["answer"])
+        self.assertIn("Three days in, most of your goals are on track.", out["answer"],
+                      "the question did not reach Claude, or its prompt held a word of v2's built-in plan")
         self.assertIn("Zebra quinoa bowl with walnuts", out["answer"],
                       "the answer must hold what the read-only tool returned from a copy of the log")
         self.assertIn("Salmon sashimi (7 slices), half bowl of white rice", out["answer"])
@@ -52,11 +55,34 @@ class AskTest(unittest.TestCase):
         self.assertEqual(out["queries"], 1)
         self.assertIsInstance(out.get("elapsed_ms"), (int, float))
 
+    def test_the_goals_reach_claude_and_its_tool(self):
+        self.srv.stub([
+            # fits only when the user's goals, with their words for what counts, are in what Claude is sent
+            {"for": "ask", "match": [FIRST, "Brisk walking", "Brisk walks, cycling, swimming. Not easy strolls.",
+                                     "Fish", "Salmon, sardines, mackerel or trout."],
+             "sql": ["SELECT name || ' ' || kind || ' ' || target || ' ' || unit FROM goals ORDER BY id",
+                     "SELECT g.name, sum(x.amount) FROM entry_goals x JOIN goals g ON g.id = x.goal_id "
+                     "JOIN entries e ON e.id = x.entry_id WHERE e.at >= '2026-12-07' GROUP BY g.name ORDER BY g.name",
+                     "SELECT count(*) FROM goals WHERE counts LIKE '%mackerel%'"],
+             "answer": "goals=[{{sql:0}}] totals=[{{sql:1}}] fishy=[{{sql:2}}]"},
+            {"for": "ask", "match": [FIRST], "answer": "(the goals did not reach Claude)"},
+        ])
+        out = self.ask(FIRST)
+        self.assertNotEqual(out["answer"], "(the goals did not reach Claude)")
+        self.assertEqual(out["queries"], 3)
+        goals = out["answer"].split("goals=[", 1)[1].split("] totals=[", 1)[0]
+        self.assertIn("Brisk walking more 150 min", goals, "the copy needs a table goals with name, kind, target and unit")
+        self.assertIn("Fish more 2 servings", goals)
+        totals = out["answer"].split("] totals=[", 1)[1].split("] fishy=[", 1)[0]
+        self.assertIn("Brisk walking", totals)
+        self.assertIn("40", totals, "the copy needs a table entry_goals with one row for each link: 18 + 22 brisk minutes")
+        self.assertIn("1", out["answer"].split("] fishy=[", 1)[1])
+
     def test_a_follow_up_reaches_claude_with_the_thread(self):
         first = self.first_answer()
         self.srv.stub([
-            # fits only when the earlier question and its answer are in what Claude is sent
-            {"for": "ask", "match": [FOLLOW_UP, FIRST, "7Q4-KITE"], "answer": "There is no last week yet."},
+            # fits only when the earlier question, its answer and the goals are in what Claude is sent
+            {"for": "ask", "match": [FOLLOW_UP, FIRST, "7Q4-KITE", "Brisk walking"], "answer": "There is no last week yet."},
             {"for": "ask", "match": [FOLLOW_UP], "answer": "(the thread did not reach Claude)"},
         ])
         out = self.ask(FOLLOW_UP, [{"q": FIRST, "a": first["answer"]}])

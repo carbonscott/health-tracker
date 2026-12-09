@@ -14,62 +14,62 @@
       "x": 0,
       "y": 0,
       "w": 390,
-      "h": 2240,
-      "title": "1 Today",
+      "h": 844,
+      "title": "1 Today, first open: nothing set up",
       "expand": "fill",
       "is_interactive": true
     },
     "Tell.dc.html": {
-      "x": 470,
+      "x": 1880,
       "y": 0,
       "w": 390,
       "h": 720,
-      "title": "2 Tell Claude: type or dictate",
+      "title": "5 Tell Claude: type or dictate",
       "expand": "fill",
       "is_interactive": true
     },
     "Review.dc.html": {
-      "x": 940,
+      "x": 2350,
       "y": 0,
       "w": 390,
       "h": 1230,
-      "title": "3 Review what Claude proposes",
+      "title": "6 Review what Claude proposes",
       "expand": "fill",
       "is_interactive": true
     },
     "Photo.dc.html": {
-      "x": 1410,
+      "x": 2820,
       "y": 0,
       "w": 390,
       "h": 1190,
-      "title": "4 From a meal photo",
+      "title": "7 From a meal photo",
       "expand": "fill",
       "is_interactive": true
     },
     "Move.dc.html": {
-      "x": 1880,
+      "x": 3290,
       "y": 0,
       "w": 390,
       "h": 1240,
-      "title": "5 From an exercise photo",
+      "title": "8 From an exercise photo",
       "expand": "fill",
       "is_interactive": true
     },
     "Ask.dc.html": {
-      "x": 2350,
+      "x": 3760,
       "y": 0,
       "w": 390,
       "h": 1300,
-      "title": "6 Ask about your log",
+      "title": "9 Ask about your log",
       "expand": "fill",
       "is_interactive": true
     },
     "States.dc.html": {
-      "x": 2820,
+      "x": 4230,
       "y": 0,
       "w": 820,
       "h": 1340,
-      "title": "7 Empty, loading and error states",
+      "title": "10 Empty, loading and error states",
       "expand": "fill",
       "is_interactive": true
     },
@@ -90,24 +90,44 @@
       "is_interactive": true
     },
     "Reminders.dc.html": {
-      "x": 3720,
+      "x": 1410,
       "y": 0,
       "w": 390,
-      "h": 1360,
-      "title": "8 Reminders: plan defaults and your own",
+      "h": 1180,
+      "title": "4 Reminders: yours, plus ideas to add",
       "expand": "fill",
       "is_interactive": true
+    },
+    "Goals.dc.html": {
+      "y": 0,
+      "expand": "fill",
+      "is_interactive": true,
+      "x": 470,
+      "w": 390,
+      "h": 900,
+      "title": "2 Your goals: none until you add them"
+    },
+    "Week.dc.html": {
+      "y": 0,
+      "expand": "fill",
+      "is_interactive": true,
+      "x": 940,
+      "w": 390,
+      "h": 2200,
+      "title": "3 Today, a week in: one row per goal"
     }
   },
   "order": [
     "Main.dc.html",
+    "Goals.dc.html",
+    "Week.dc.html",
+    "Reminders.dc.html",
     "Tell.dc.html",
     "Review.dc.html",
     "Photo.dc.html",
     "Move.dc.html",
     "Ask.dc.html",
     "States.dc.html",
-    "Reminders.dc.html",
     "Architecture.dc.html",
     "Scorecard.dc.html"
   ],
@@ -115,9 +135,9 @@
     "t1": {
       "x": 0,
       "y": -300,
-      "text": "The app: tell it, show it, ask it",
+      "text": "The app: starts empty, tracks what you choose",
       "kind": "title1",
-      "maxW": 4110
+      "maxW": 5050
     },
     "t2": {
       "x": 0,
@@ -132,6 +152,13 @@
       "w": 300,
       "text": "To score: press Play on the Scorecard (or open it full window), pick 1 to 5 on each row, add comments, then Copy.",
       "fill": "teal"
+    },
+    "s2": {
+      "x": 4230,
+      "y": 1460,
+      "w": 360,
+      "fill": "teal",
+      "text": "v3: nothing is preset. Today starts empty (1). Goals and reminders are yours to add; common goals, notes-based suggestions and reminder ideas join only when you tap Add. Press Play on 2 to try it. Board 3 is Today after a week with goals added."
     }
   },
   "designSystems": []

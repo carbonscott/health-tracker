@@ -76,7 +76,7 @@ button,input,textarea{font:inherit;color:inherit}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":2640}}'>
 class Component extends DCLogic {
-  KEY = 'health-tracker-mockup-scores-v2';
+  KEY = 'health-tracker-mockup-scores-v3';
   DIMS = [
     ['fidelity', 'Fidelity to the brief', 'Does it show the right screens, content, and states, and solve the problem that was asked?'],
     ['hierarchy', 'Visual hierarchy and layout', 'Is it clear what to look at first, and are spacing, alignment, and grouping consistent?'],
@@ -108,7 +108,7 @@ class Component extends DCLogic {
   }
 
   buildText(s) {
-    var lines = ['Mockup scores: Health tracker mockup, v2', 'Scale: 1 poor, 5 excellent.', ''];
+    var lines = ['Mockup scores: Health tracker mockup, v3', 'Scale: 1 poor, 5 excellent.', ''];
     var sum = 0, n = 0;
     this.DIMS.forEach(function (d, i) {
       var sc = s.scores[d[0]];

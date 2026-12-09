@@ -1,21 +1,21 @@
-"""Reminders: the six plan defaults exist, switching one off persists, own reminders can be
-added and deleted, and the reminder due at a given time is returned for Today. No push or
-notification endpoint exists."""
+"""Reminders: none on a fresh start; ideas come only from the goals and none is a reminder
+until it is added; own reminders can be added, changed and deleted; and the reminder due at a
+given time is returned for Today. No push or notification endpoint exists."""
 
 import unittest
 
 import acc
 
-START = "2026-12-07"      # a Monday
+MONDAY = "2026-12-07T06:00"     # when the goals are added
 EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
-DEFAULTS = [   # spec/plan.md, in order: key, title in weeks 1 and 2, time, days (Monday is 0)
-    ("walk", "After-dinner walk, 10 to 15 min", "19:30", EVERY_DAY),
-    ("aerobic", "Brisk walk or cycling, 20 min", "17:30", [0, 2, 6]),
-    ("strength", "Strength circuit, one round", "18:00", [1, 4]),
-    ("long", "Longer aerobic session, 45 min", "09:00", [5]),
-    ("fish", "Fatty fish, 2 servings a week", "11:30", [2, 5]),
-    ("weigh", "Weigh in", "07:00", EVERY_DAY),
-]
+# spec/plan.md, "Reminders": the idea of each common goal: goal, title, time, days (Monday is 0), tap
+IDEAS = {
+    "Brisk walking": ("Brisk walk", "17:30", [0, 2, 5, 6], None),
+    "Strength": ("Strength session", "18:00", [1, 4], "Strength session"),
+    "Dinner walk": ("Dinner walk", "19:30", EVERY_DAY, "Walk after dinner"),
+    "Fish": ("Plan a fish meal", "11:30", [2, 5], None),
+    "Weight": ("Weigh in", "07:00", EVERY_DAY, None),
+}
 
 
 class RemindersBase(unittest.TestCase):
@@ -23,25 +23,30 @@ class RemindersBase(unittest.TestCase):
         self.srv = acc.Server()
         self.addCleanup(self.srv.close)
         self.srv.start()
-        self.srv.start_plan(START)
+        self.ids = {}
+
+    def goals(self, *goals):
+        for g in goals:
+            made = self.srv.goal(g, now=MONDAY)
+            self.ids[made["name"]] = made["id"]
 
     def reminders(self, now="2026-12-09T08:00"):
         r = self.srv.get("/api/reminders?now=" + now)
         self.assertEqual(r.status, 200, r.text[:300])
         return r.json()["reminders"]
 
-    def by_key(self, now="2026-12-09T08:00"):
-        return {r["key"]: r for r in self.reminders(now) if r.get("key")}
+    def ideas(self):
+        r = self.srv.get("/api/reminders/ideas")
+        self.assertEqual(r.status, 200, r.text[:300])
+        return r.json()["ideas"]
+
+    def from_idea(self, goal_name):
+        return self.srv.remind({"goal_id": self.ids[goal_name]})
 
     def switch(self, reminder, on):
         r = self.srv.patch("/api/reminders/%s" % reminder["id"], {"enabled": on})
         self.assertEqual(r.status, 200, r.text[:300])
         self.assertIs(r.json()["enabled"], on)
-
-    def all_on(self):
-        for r in self.reminders():
-            if not r["enabled"]:
-                self.switch(r, True)
 
     def due(self, now):
         r = self.srv.get("/api/today?now=" + now)
@@ -59,66 +64,114 @@ class RemindersBase(unittest.TestCase):
         return r.json()
 
 
-class PlanDefaultsTest(RemindersBase):
-    def test_the_six_plan_defaults_exist(self):
-        got = self.reminders()
-        self.assertEqual(len(got), 6, "a new data folder holds the six plan defaults and nothing else")
-        self.assertEqual([(r["key"], r["title"], r["time"], r["days"]) for r in got],
-                         [(k, title, time, days) for k, title, time, days in DEFAULTS])
-        for r in got:
-            self.assertIsInstance(r["id"], int)
-            self.assertIs(r["own"], False)
-            self.assertIsInstance(r["enabled"], bool)
-
-    def test_the_titles_step_up_to_the_full_schedule_in_week_3(self):
-        week2 = self.by_key("2026-12-16T08:00")
-        week3 = self.by_key("2026-12-21T08:00")
-        self.assertEqual(week2["aerobic"]["title"], "Brisk walk or cycling, 20 min")
-        self.assertEqual(week3["aerobic"]["title"], "Brisk walk or cycling, 30 min")
-        self.assertEqual(week3["walk"]["title"], "After-dinner walk, 10 to 15 min")
-
-    def test_switching_one_off_persists(self):
-        self.all_on()
-        weigh = self.by_key()["weigh"]
-        self.switch(weigh, False)
-        self.assertIs(self.by_key()["weigh"]["enabled"], False)
+class IdeasTest(RemindersBase):
+    def test_a_new_data_folder_has_no_reminders_and_no_ideas(self):
+        self.assertEqual(self.reminders(), [], "nothing is preset: a new data folder holds no reminder")
+        self.assertEqual(self.ideas(), [], "ideas are made from goals, and there are none")
+        for now in ("2026-12-10T07:05", "2026-12-10T19:40", "2026-12-12T09:05"):
+            self.assertIsNone(self.due(now), "nothing can be due at %s: there is no reminder" % now)
         self.srv.restart()
-        after = self.by_key()
-        self.assertIs(after["weigh"]["enabled"], False, "the switch was lost when the server restarted")
-        for key in ("walk", "aerobic", "strength", "long", "fish"):
-            self.assertIs(after[key]["enabled"], True)
-        self.assertEqual(len(self.reminders()), 6, "a restart must not add the defaults a second time")
-        self.switch(after["weigh"], True)
-        self.assertIs(self.by_key()["weigh"]["enabled"], True)
+        self.assertEqual(self.reminders(), [], "a restart must not bring any reminder")
 
-    def test_a_plan_default_cannot_be_deleted(self):
-        walk = self.by_key()["walk"]
-        r = self.srv.delete("/api/reminders/%s" % walk["id"])
-        self.assertEqual(r.status, 400, r.text[:300])
-        self.assertEqual(r.error_code(), "bad_request")
-        self.assertIn("walk", self.by_key())
+    def test_the_ideas_come_from_the_goals_and_none_is_a_reminder(self):
+        stretching = {"name": "Stretching", "kind": "more", "target": 5, "unit": "sessions", "counts": "Ten minutes of stretching."}
+        carbs = {"name": "Refined carbs", "kind": "less", "target": 3, "unit": "big portions", "counts": "A full bowl of white rice."}
+        self.goals("dinnerwalk", "weight", "drinks", stretching, "strength", carbs, "fish", "brisk")
+        before = self.srv.db_dump()
+        got = self.ideas()
+        # one for each "more" and each "number" goal, in the goals' order; none for a "less" goal
+        want = ["Dinner walk", "Weight", "Stretching", "Strength", "Fish", "Brisk walking"]
+        self.assertEqual([i["goal"] for i in got], want)
+        for idea in got:
+            self.assertEqual(idea["goal_id"], self.ids[idea["goal"]])
+            self.assertIs(idea["added"], False, "no idea is on until the user adds it")
+            title, time, days, tap = IDEAS.get(idea["goal"], ("Stretching", "18:00", EVERY_DAY, None))
+            self.assertEqual((idea["title"], idea["time"], idea["days"], idea["tap"]), (title, time, days, tap),
+                             "the idea for the goal %s" % idea["goal"])
+        self.assertEqual(self.reminders(), [], "listing ideas added a reminder")
+        self.assertEqual(self.srv.db_dump(), before, "listing ideas wrote to the database")
+        self.assertIsNone(self.due("2026-12-10T19:40"), "an idea that was not added is never due")
+
+    def test_an_idea_becomes_a_reminder_when_it_is_added(self):
+        self.goals("dinnerwalk", "fish")
+        walk = self.from_idea("Dinner walk")
+        self.assertIsInstance(walk["id"], int)
+        self.assertEqual((walk["title"], walk["time"], walk["days"], walk["enabled"], walk["goal_id"], walk["tap"]),
+                         ("Dinner walk", "19:30", EVERY_DAY, True, self.ids["Dinner walk"], "Walk after dinner"))
+        self.assertEqual([r["id"] for r in self.reminders()], [walk["id"]])
+        self.assertEqual([(i["goal"], i["added"]) for i in self.ideas()], [("Dinner walk", True), ("Fish", False)])
+        # an idea can be added with a time and days of the user's own
+        fish = self.srv.remind({"goal_id": self.ids["Fish"], "time": "10:45", "days": [3]})
+        self.assertEqual((fish["title"], fish["time"], fish["days"], fish["goal_id"], fish["tap"]),
+                         ("Plan a fish meal", "10:45", [3], self.ids["Fish"], None))
+        self.srv.restart()
+        self.assertEqual([(r["id"], r["goal_id"]) for r in self.reminders()],
+                         [(walk["id"], self.ids["Dinner walk"]), (fish["id"], self.ids["Fish"])])
+
+        # deleting the goal keeps the reminder, as one the user wrote
+        self.assertIn(self.srv.delete("/api/goals/%s" % self.ids["Fish"]).status, (200, 204))
+        kept = {r["id"]: r for r in self.reminders()}
+        self.assertEqual((kept[fish["id"]]["title"], kept[fish["id"]]["goal_id"]), ("Plan a fish meal", None))
+        self.assertEqual([i["goal"] for i in self.ideas()], ["Dinner walk"])
+        # and a reminder made from an idea can be deleted like any other
+        self.assertIn(self.srv.delete("/api/reminders/%s" % walk["id"]).status, (200, 204))
+        self.assertEqual([r["id"] for r in self.reminders()], [fish["id"]])
+        self.assertEqual([(i["goal"], i["added"]) for i in self.ideas()], [("Dinner walk", False)])
+
+    def test_a_reminder_for_a_goal_that_does_not_exist_is_refused(self):
+        self.goals("drinks")
+        for body in ({"goal_id": 987654}, {"goal_id": "walk"},
+                     {"goal_id": self.ids["Sugary drinks"]},                       # a "less" goal has no idea to take a title from
+                     {"goal_id": self.ids["Sugary drinks"], "title": "Tea, not soda"}):   # ... nor a time
+            r = self.srv.post("/api/reminders", body)
+            self.assertEqual(r.status, 400, "%r: %s" % (body, r.text[:300]))
+            self.assertEqual(r.error_code(), "bad_request")
+        self.assertEqual(self.reminders(), [])
+        made = self.srv.remind({"goal_id": self.ids["Sugary drinks"], "title": "Tea, not soda", "time": "15:00"})
+        self.assertEqual((made["title"], made["time"], made["days"], made["goal_id"], made["tap"]),
+                         ("Tea, not soda", "15:00", EVERY_DAY, self.ids["Sugary drinks"], None))
+
+    def test_switching_one_off_and_changing_its_time_persist(self):
+        self.goals("weight", "dinnerwalk")
+        weigh, walk = self.from_idea("Weight"), self.from_idea("Dinner walk")
+        self.switch(weigh, False)
+        r = self.srv.patch("/api/reminders/%s" % walk["id"], {"time": "20:15", "days": [0, 2, 4]})
+        self.assertEqual(r.status, 200, r.text[:300])
+        self.assertEqual((r.json()["time"], r.json()["days"], r.json()["title"]), ("20:15", [0, 2, 4], "Dinner walk"))
+        self.srv.restart()
+        after = {r["id"]: r for r in self.reminders()}
+        self.assertIs(after[weigh["id"]]["enabled"], False, "the switch was lost when the server restarted")
+        self.assertEqual((after[walk["id"]]["time"], after[walk["id"]]["days"], after[walk["id"]]["enabled"]),
+                         ("20:15", [0, 2, 4], True), "the new time was lost when the server restarted")
+        self.assertEqual(len(after), 2, "a restart must not add or remove a reminder")
+        for patch in ({"time": "25:99"}, {"title": "  "}, {"days": [7]}):
+            r = self.srv.patch("/api/reminders/%s" % walk["id"], patch)
+            self.assertEqual(r.status, 400, "%r: %s" % (patch, r.text[:300]))
+        self.assertEqual({r["id"]: r for r in self.reminders()}[walk["id"]]["time"], "20:15", "a refused change was kept")
+        self.switch(after[weigh["id"]], True)
+        self.assertIs({r["id"]: r for r in self.reminders()}[weigh["id"]]["enabled"], True)
 
 
 class OwnRemindersTest(RemindersBase):
     def test_add_and_delete_your_own(self):
         tea = self.add("Unsweetened tea instead of milk tea", "15:00", [0, 1, 2, 3, 4])
         self.assertIsInstance(tea["id"], int)
-        self.assertEqual((tea["title"], tea["time"], tea["days"], tea["own"], tea["enabled"]),
-                         ("Unsweetened tea instead of milk tea", "15:00", [0, 1, 2, 3, 4], True, True))
-        self.assertIsNone(tea.get("key"))
+        self.assertEqual((tea["title"], tea["time"], tea["days"], tea["enabled"]),
+                         ("Unsweetened tea instead of milk tea", "15:00", [0, 1, 2, 3, 4], True))
+        self.assertIsNone(tea.get("goal_id"), "a reminder the user wrote belongs to no goal")
+        self.assertIsNone(tea.get("tap"))
+        self.assertIsNone(tea.get("key"), "v2's plan keys are gone")
         water = self.add("Fill the water bottle before work", "08:00")
         self.assertEqual(water["days"], EVERY_DAY, "days defaults to every day")
 
-        got = self.reminders()
-        self.assertEqual([r["key"] for r in got[:6]], [d[0] for d in DEFAULTS], "the plan defaults come first")
-        self.assertEqual([r["id"] for r in got[6:]], [tea["id"], water["id"]], "then your own, oldest first")
+        self.assertEqual([r["id"] for r in self.reminders()], [tea["id"], water["id"]], "your own, oldest first, and nothing else")
 
         self.srv.restart()
-        self.assertEqual([r["id"] for r in self.reminders()[6:]], [tea["id"], water["id"]])
+        self.assertEqual([r["id"] for r in self.reminders()], [tea["id"], water["id"]])
 
         r = self.srv.delete("/api/reminders/%s" % tea["id"])
         self.assertIn(r.status, (200, 204), r.text[:300])
-        self.assertEqual([r["id"] for r in self.reminders()[6:]], [water["id"]])
+        self.assertEqual([r["id"] for r in self.reminders()], [water["id"]])
         self.assertEqual(self.srv.delete("/api/reminders/%s" % tea["id"]).status, 404)
 
     def test_a_bad_reminder_is_refused(self):
@@ -128,19 +181,22 @@ class OwnRemindersTest(RemindersBase):
             r = self.srv.post("/api/reminders", body)
             self.assertEqual(r.status, 400, "%r: %s" % (body, r.text[:300]))
             self.assertEqual(r.error_code(), "bad_request")
-        self.assertEqual(len(self.reminders()), 6)
+        self.assertEqual(len(self.reminders()), 0)
 
 
 class DueReminderTest(RemindersBase):
-    # Thursday 2026-12-10: of the plan defaults only the weigh-in (07:00) and the dinner walk (19:30) are scheduled.
+    def setUp(self):
+        super().setUp()
+        self.goals("weight", "dinnerwalk", "strength")
+        self.weigh, self.walk, self.strength = (self.from_idea(n) for n in ("Weight", "Dinner walk", "Strength"))
+
+    # Thursday 2026-12-10: only the weigh-in (07:00) and the dinner walk (19:30) are scheduled.
     def test_the_due_reminder_through_a_thursday(self):
-        self.all_on()
-        keys = self.by_key()
         self.assertIsNone(self.due("2026-12-10T06:30"), "nothing is due before 07:00")
 
         weigh = self.due("2026-12-10T07:05")
         self.assertIsNotNone(weigh, "the weigh-in is due at 07:05")
-        self.assertEqual((weigh["key"], weigh["id"], weigh["title"]), ("weigh", keys["weigh"]["id"], "Weigh in"))
+        self.assertEqual((weigh["id"], weigh["title"], weigh["goal_id"]), (self.weigh["id"], "Weigh in", self.ids["Weight"]))
 
         self.srv.create({"kind": "weight", "at": "2026-12-10T07:06", "pounds": 187.0})
         self.assertIsNone(self.due("2026-12-10T07:10"), "a weight entry today makes the weigh-in done")
@@ -149,7 +205,7 @@ class DueReminderTest(RemindersBase):
         self.assertIsNone(self.due("2026-12-10T14:59"))
         got = self.due("2026-12-10T15:05")
         self.assertIsNotNone(got, "your own reminder is due at 15:05")
-        self.assertEqual((got["id"], got["title"], got["own"]), (tea["id"], "Unsweetened tea instead of milk tea", True))
+        self.assertEqual((got["id"], got["title"], got["goal_id"]), (tea["id"], "Unsweetened tea instead of milk tea", None))
 
         r = self.srv.post("/api/reminders/%s/skip" % tea["id"], {"date": "2026-12-10"})
         self.assertEqual(r.status, 200, r.text[:300])
@@ -159,49 +215,51 @@ class DueReminderTest(RemindersBase):
         self.assertEqual(self.due("2026-12-10T15:07")["id"], tea["id"], "undoing the skip brings it back")
 
         walk = self.due("2026-12-10T19:40")
-        self.assertEqual(walk["key"], "walk", "of two due reminders Today shows the one with the latest time")
+        self.assertEqual(walk["id"], self.walk["id"], "of two due reminders Today shows the one with the latest time")
+        self.assertEqual(walk["tap"], "Walk after dinner")
         self.assertIn(self.srv.delete("/api/reminders/%s" % tea["id"]).status, (200, 204))
-        self.assertEqual(self.due("2026-12-10T19:41")["key"], "walk")
+        self.assertEqual(self.due("2026-12-10T19:41")["id"], self.walk["id"])
 
-        self.srv.create({"kind": "exercise", "at": "2026-12-10T19:50", "title": "Easy walk after dinner, 12 min",
-                         "counts_as": "dinner_walk", "minutes": 12, "source": "tap"})
-        self.assertIsNone(self.due("2026-12-10T19:55"), "a dinner walk entry today makes the walk reminder done")
-        self.assertEqual(self.due("2026-12-11T07:30")["key"], "weigh", "the next morning the weigh-in is due again")
+        # an easy walk that counts toward nothing does not make it done; the one-tap entry does
+        self.srv.create({"kind": "exercise", "at": "2026-12-10T19:45", "title": "Walk to the mailbox"})
+        self.assertEqual(self.due("2026-12-10T19:46")["id"], self.walk["id"])
+        self.srv.create({"kind": "exercise", "at": "2026-12-10T19:50", "title": "Walk after dinner", "source": "tap",
+                         "goals": [{"id": self.ids["Dinner walk"], "amount": 1}]})
+        self.assertIsNone(self.due("2026-12-10T19:55"), "an entry that counts toward its goal makes the walk reminder done")
+        self.assertEqual(self.due("2026-12-11T07:30")["id"], self.weigh["id"], "the next morning the weigh-in is due again")
 
     def test_skip_tonight_marks_the_dinner_walk_missed(self):
-        self.all_on()
-        walk = self.by_key()["walk"]
         self.srv.create({"kind": "weight", "at": "2026-12-10T07:06", "pounds": 187.0})
 
         def dinner_walk_days(now):
-            rows = {row["key"]: row for row in self.srv.get("/api/week?now=" + now).json()["rows"]}
-            return rows["dinner_walk"]["days"]
+            return self.srv.rows(now)["Dinner walk"]["days"]
 
-        self.assertEqual(self.due("2026-12-10T19:40")["key"], "walk")
+        self.assertEqual(self.due("2026-12-10T19:40")["id"], self.walk["id"])
         self.assertEqual(dinner_walk_days("2026-12-10T19:40")[3], "due")
-        r = self.srv.post("/api/reminders/%s/skip" % walk["id"], {"date": "2026-12-10"})
+        r = self.srv.post("/api/reminders/%s/skip" % self.walk["id"], {"date": "2026-12-10"})
         self.assertEqual(r.status, 200, r.text[:300])
         self.assertIsNone(self.due("2026-12-10T19:45"))
         self.assertEqual(dinner_walk_days("2026-12-10T19:45")[3], "missed")
-        r = self.srv.delete("/api/reminders/%s/skip?date=2026-12-10" % walk["id"])
+        r = self.srv.delete("/api/reminders/%s/skip?date=2026-12-10" % self.walk["id"])
         self.assertEqual(r.status, 200, r.text[:300])
-        self.assertEqual(self.due("2026-12-10T19:50")["key"], "walk")
+        self.assertEqual(self.due("2026-12-10T19:50")["id"], self.walk["id"])
         self.assertEqual(dinner_walk_days("2026-12-10T19:50")[3], "due")
 
     def test_a_reminder_that_is_switched_off_is_never_due(self):
-        self.all_on()
-        keys = self.by_key()
-        # Friday 18:05: the weigh-in (07:00) and the strength circuit (18:00) are due; strength is the later one
-        self.assertEqual(self.due("2026-12-11T18:05")["key"], "strength")
-        self.switch(keys["strength"], False)
-        self.assertEqual(self.due("2026-12-11T18:05")["key"], "weigh")
-        self.switch(keys["weigh"], False)
+        # Friday 18:05: the weigh-in (07:00) and the strength session (18:00) are due; strength is the later one
+        self.assertEqual(self.due("2026-12-11T18:05")["id"], self.strength["id"])
+        self.switch(self.strength, False)
+        self.assertEqual(self.due("2026-12-11T18:05")["id"], self.weigh["id"])
+        self.assertEqual(self.srv.rows("2026-12-11T18:05")["Strength"]["days"][4], "none",
+                         "a reminder that is switched off sets no day in its goal's row")
+        self.switch(self.weigh, False)
         self.assertIsNone(self.due("2026-12-11T18:05"))
-        self.switch(keys["strength"], True)
-        self.assertEqual(self.due("2026-12-11T18:05")["key"], "strength")
-        self.srv.create({"kind": "exercise", "at": "2026-12-11T18:10", "title": "Strength circuit, one round",
-                         "counts_as": "strength", "minutes": 20})
-        self.assertIsNone(self.due("2026-12-11T18:40"), "a strength entry today makes the strength reminder done")
+        self.switch(self.strength, True)
+        self.assertEqual(self.due("2026-12-11T18:05")["id"], self.strength["id"])
+        self.assertEqual(self.srv.rows("2026-12-11T18:05")["Strength"]["days"][4], "due")
+        self.srv.create({"kind": "exercise", "at": "2026-12-11T18:10", "title": "Strength circuit, one round", "minutes": 20,
+                         "goals": [{"id": self.ids["Strength"], "amount": 1}]})
+        self.assertIsNone(self.due("2026-12-11T18:40"), "an entry that counts toward Strength makes its reminder done")
 
 
 class NoPushTest(RemindersBase):

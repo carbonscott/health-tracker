@@ -1,0 +1,266 @@
+{
+ "entries": [
+  {
+   "id": 1,
+   "kind": "weight",
+   "at": "2026-11-30T07:05",
+   "title": "Weight, 189.2 lb",
+   "line": "",
+   "tags": [],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": 189.2,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 2,
+   "kind": "meal",
+   "at": "2026-11-30T12:10",
+   "title": "Chicken salad with avocado, no dressing",
+   "line": "On plan.",
+   "tags": [
+    "added_sugar:none",
+    "refined_carbs:minimal"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 3,
+   "kind": "exercise",
+   "at": "2026-11-30T18:10",
+   "title": "Brisk walk, 20 min",
+   "line": "",
+   "tags": [],
+   "counts_as": "aerobic",
+   "minutes": 20,
+   "running": false,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 4,
+   "kind": "exercise",
+   "at": "2026-12-01T18:05",
+   "title": "Strength circuit, one round",
+   "line": "",
+   "tags": [],
+   "counts_as": "strength",
+   "minutes": 18,
+   "running": false,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 5,
+   "kind": "drink",
+   "at": "2026-12-02T15:30",
+   "title": "Cola, one can",
+   "line": "Second sweet drink this week.",
+   "tags": [
+    "added_sugar:high"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 6,
+   "kind": "meal",
+   "at": "2026-12-03T19:20",
+   "title": "Grilled mackerel, brown rice, greens",
+   "line": "Mackerel counts: one of two fish servings.",
+   "tags": [
+    "fatty_fish",
+    "whole_grain"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 7,
+   "kind": "drink",
+   "at": "2026-12-05T20:15",
+   "title": "Beer, one bottle",
+   "line": "One drink this week.",
+   "tags": [
+    "alcohol"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 8,
+   "kind": "weight",
+   "at": "2026-12-07T07:05",
+   "title": "Weight, 188.6 lb",
+   "line": "",
+   "tags": [],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": 188.6,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 9,
+   "kind": "exercise",
+   "at": "2026-12-07T18:20",
+   "title": "Brisk walk, 18 min",
+   "line": "",
+   "tags": [],
+   "counts_as": "aerobic",
+   "minutes": 18,
+   "running": false,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 10,
+   "kind": "exercise",
+   "at": "2026-12-07T19:40",
+   "title": "Easy walk after dinner, 12 min",
+   "line": "",
+   "tags": [],
+   "counts_as": "dinner_walk",
+   "minutes": 12,
+   "running": false,
+   "pounds": null,
+   "source": "tap",
+   "ai": null
+  },
+  {
+   "id": 11,
+   "kind": "exercise",
+   "at": "2026-12-08T18:00",
+   "title": "Strength circuit, one round",
+   "line": "",
+   "tags": [],
+   "counts_as": "strength",
+   "minutes": 20,
+   "running": false,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 12,
+   "kind": "exercise",
+   "at": "2026-12-08T20:10",
+   "title": "Walk, outdoors",
+   "line": "",
+   "tags": [],
+   "counts_as": "none",
+   "minutes": null,
+   "running": false,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 13,
+   "kind": "weight",
+   "at": "2026-12-09T07:10",
+   "title": "Weight, 187.4 lb",
+   "line": "",
+   "tags": [],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": 187.4,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 14,
+   "kind": "meal",
+   "at": "2026-12-09T07:35",
+   "title": "Two eggs, whole-grain toast, black coffee",
+   "line": "On plan.",
+   "tags": [
+    "added_sugar:none",
+    "whole_grain"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": null
+  },
+  {
+   "id": 16,
+   "kind": "meal",
+   "at": "2026-12-09T12:25",
+   "title": "Salmon sashimi (7 slices), seaweed salad, miso soup, half bowl of white rice",
+   "line": "Seven slices is about one fish serving, your first of two this week.",
+   "tags": [
+    "fatty_fish",
+    "refined_carbs:small"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "photo",
+   "ai": {
+    "proposed": true,
+    "edited": false
+   }
+  },
+  {
+   "id": 17,
+   "kind": "drink",
+   "at": "2026-12-09T15:10",
+   "title": "Milk tea with boba, 16 oz",
+   "line": "First sweet drink this week. Sugary drinks are the first cut on your plan.",
+   "tags": [
+    "added_sugar:high"
+   ],
+   "counts_as": null,
+   "minutes": null,
+   "running": null,
+   "pounds": null,
+   "source": "typed",
+   "ai": {
+    "proposed": true,
+    "edited": true
+   }
+  },
+  {
+   "id": 15,
+   "kind": "exercise",
+   "at": "2026-12-09T17:23",
+   "title": "Walk, outdoors",
+   "line": "",
+   "tags": [],
+   "counts_as": "aerobic",
+   "minutes": null,
+   "running": true,
+   "pounds": null,
+   "source": "photo",
+   "ai": null
+  }
+ ]
+}

@@ -1,17 +1,16 @@
-"""Photo: a meal photo and an exercise photo each yield a proposal, and no image file exists
-under the data folder or the repository afterwards."""
+"""Photo: a meal photo and an exercise photo each yield a proposal, linked to the user's
+goals, and no image file exists under the data folder or the repository afterwards."""
 
 import os
 import unittest
 
 import acc
 
-START = "2026-12-07"
+MONDAY = "2026-12-07T06:00"
 MEAL = {"kind": "meal",          # no "at": the server gives it the photo's time
         "title": "Salmon sashimi (7 slices), seaweed salad, miso soup, half bowl of white rice",
-        "tags": ["fatty_fish", "refined_carbs:small"],
-        "line": "Seven slices is about one fish serving, your first of two this week."}
-WALK = {"kind": "exercise", "title": "Walk, outdoors", "counts_as": "aerobic", "running": True,
+        "line": "Seven slices is about one serving, so Fish is 1 of 2 this week."}
+WALK = {"kind": "exercise", "title": "Walk, outdoors", "running": True,
         "line": "A timer starts from the photo's time."}
 
 IMAGE_MARKS = [b"\x89PNG\r\n\x1a\n", b"JFIF\x00", b"Exif\x00", b"iVBORw0KGgo", b"/9j/4AAQ", b"data:image/"]
@@ -24,15 +23,19 @@ class PhotoTest(unittest.TestCase):
         cls.srv = acc.Server()
         cls.addClassCleanup(cls.srv.close)
         cls.srv.start()
-        cls.srv.start_plan(START)
+        cls.fish = cls.srv.goal("fish", now=MONDAY)
+        cls.brisk = cls.srv.goal("brisk", now=MONDAY)
+        cls.meal = dict(MEAL, goals=[acc.link(cls.fish, 1)])
+        cls.walk = dict(WALK, goals=[acc.link(cls.brisk, 0)])     # still being timed: it adds nothing yet
         cls.png = acc.png_bytes()
         cls.jpeg = acc.jpeg_bytes()
 
     def photo(self, raw, taken, now, reading, entry, why):
-        self.srv.stub([
+        self.srv.stub(acc.plan_word_replies("propose") + [
             # a reply for a call without a photo must not be taken for one that has a photo
             {"for": "propose", "photo": False, "structured": {"reading": "no photo", "proposals": []}},
-            {"for": "propose", "photo": True,
+            # the user's goals go to Claude with a photo too
+            {"for": "propose", "photo": True, "match": ["Fish", "Salmon, sardines, mackerel or trout.", "Brisk walking"],
              "structured": {"reading": reading, "proposals": [{"op": "create", "entry": entry, "why": why}]}},
         ])
         r = self.srv.post("/api/propose", {"photo": acc.b64(raw), "photo_time": taken, "now": now})
@@ -41,12 +44,12 @@ class PhotoTest(unittest.TestCase):
 
     def meal_photo(self):
         return self.photo(self.png, "2026-12-09T12:25", "2026-12-09T12:31",
-                          "Lunch: a salmon sashimi set. I count 7 slices.", MEAL,
+                          "Lunch: a salmon sashimi set. I count 7 slices.", self.meal,
                           "seven salmon slices are visible on the plate")
 
     def walk_photo(self):
         return self.photo(self.jpeg, "2026-12-09T17:23", "2026-12-09T17:24",
-                          "You, out walking on a tree-lined path.", WALK,
+                          "You, out walking on a tree-lined path.", self.walk,
                           "outdoor path, daylight and a jacket")
 
     def test_a_meal_photo_yields_a_proposal(self):
@@ -55,8 +58,8 @@ class PhotoTest(unittest.TestCase):
         p = out["proposals"][0]
         self.assertEqual((p["op"], p["entry"]["kind"], p["entry"]["title"]), ("create", "meal", MEAL["title"]))
         self.assertEqual(p["entry"]["at"], "2026-12-09T12:25", "the entry takes the photo's time")
-        self.assertLessEqual(set(p["entry"]["tags"]), acc.TAG_SET)
-        self.assertEqual(sorted(p["entry"]["tags"]), ["fatty_fish", "refined_carbs:small"])
+        self.assertEqual([(l["name"], l["amount"], l["target"], l["unit"]) for l in p["entry"]["goals"]],
+                         [("Fish", 1, 2, "servings")])
         self.assertTrue(p["entry"]["line"].strip())
         self.assertTrue(p["why"].strip())
         self.assertEqual(out["reading"], "Lunch: a salmon sashimi set. I count 7 slices.")
@@ -69,7 +72,7 @@ class PhotoTest(unittest.TestCase):
         self.assertEqual(p["entry"]["at"], "2026-12-09T17:23", "the entry takes the photo's time")
         self.assertIs(p["entry"]["running"], True)
         self.assertIsNone(p["entry"].get("minutes"))
-        self.assertEqual(p["entry"]["counts_as"], "aerobic")
+        self.assertEqual(acc.links(p["entry"]), [("Brisk walking", 0)])
 
     def test_no_image_is_kept_anywhere(self):
         before = len(self.srv.entries())

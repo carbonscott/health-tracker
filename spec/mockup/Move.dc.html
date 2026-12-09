@@ -29,7 +29,7 @@ button,input,textarea{font:inherit;color:inherit}
 <main style="max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 
 <header style="display: flex; align-items: center; gap: 8px">
-<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<a class="b" href="Week.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
 <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">From a photo</h1>
 </header>
 
@@ -94,7 +94,7 @@ button,input,textarea{font:inherit;color:inherit}
 </article>
 <a href="Tell.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Add a detail and ask again</a>
 <div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 16px; background: #F2F4F0; border-top: 1px solid #D9DED8; display: flex; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
 <button class="b" onClick="{{ save }}" style="flex: 2 1 0; min-height: 52px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ saveText }}</button>
 </div>
 </sc-if>
@@ -107,7 +107,7 @@ button,input,textarea{font:inherit;color:inherit}
 </div>
 <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">{{ savedNote }}</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
 <button class="b" onClick="{{ unsave }}" style="flex: 1 1 100px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Undo</button>
 </div>
 </section>
@@ -134,20 +134,20 @@ class Component extends DCLogic {
       savedNote = 'The walk shows on Today with a running clock. The photo itself was not kept.';
     } else if (s.end === 'unknown') {
       tag = { t: 'No duration', tone: PLAIN };
-      line = 'Saved as a walk with no minutes. It shows on your week but adds nothing to the aerobic total.';
+      line = 'Saved as a walk with no minutes. It shows in your log but adds nothing to Brisk walking.';
       savedNote = 'Logged without a duration. You can add the minutes later from Today.';
     } else if (!okMins) {
       tag = { t: 'Minutes needed', tone: PLAIN };
       line = 'Enter the minutes and I will count them toward this week.';
       savedNote = '';
     } else if (brisk) {
-      tag = { t: 'Aerobic ' + (18 + m) + ' of 100 min', tone: ON };
-      line = m + ' brisk minutes brings this week to ' + (18 + m) + ' of 100 aerobic minutes.';
-      savedNote = 'Aerobic is now ' + (18 + m) + ' of 100 minutes for the week. The photo itself was not kept.';
+      tag = { t: 'Brisk walking ' + (18 + m) + ' of 150 min', tone: ON };
+      line = m + ' brisk minutes brings Brisk walking to ' + (18 + m) + ' of 150 for the week.';
+      savedNote = 'Brisk walking is now ' + (18 + m) + ' of 150 minutes for the week. The photo itself was not kept.';
     } else {
       tag = { t: 'Easy walk, ' + m + ' min', tone: PLAIN };
-      line = 'Easy walks help after meals, but only brisk minutes count toward the aerobic goal. This week stays at 18 of 100.';
-      savedNote = 'Logged as an easy walk. Aerobic minutes are unchanged.';
+      line = 'Your Brisk walking goal counts brisk walks only, so it stays at 18 of 150.';
+      savedNote = 'Logged as an easy walk. Brisk walking is unchanged.';
     }
     function opt(group, id, label) {
       return { id: id, label: label, on: s[group] === id, pick: function () { var n = {}; n[group] = id; n.minsErr = ''; self.setState(n); } };

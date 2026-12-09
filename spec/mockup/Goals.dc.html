@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your goals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.b:disabled{background:#E3E7E2!important;color:#5A6761!important;border-color:#E3E7E2!important;cursor:not-allowed;filter:none;transform:none}
+.r{position:relative;display:flex}
+.r input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.r span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #7F8B85;border-radius:22px;background:#FFFFFF;font-size:14px;font-weight:600;transition:background .12s ease}
+.r input:hover+span{background:#ECEFEA}
+.r input:checked+span{background:#14211C;border-color:#14211C;color:#FFFFFF}
+.r input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+.ck{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #7F8B85;border-radius:12px;background:#FFFFFF;cursor:pointer}
+.ck:hover{background:#F7F8F6}
+.ck input{flex:none;width:22px;height:22px;margin:0;accent-color:#0B5D6B;cursor:pointer}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp{animation:spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 640px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 8px">
+<sc-if value="{{ none }}" hint-placeholder-val="{{ true }}">
+<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+</sc-if>
+<sc-if value="{{ some }}" hint-placeholder-val="{{ false }}">
+<a class="b" href="Week.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+</sc-if>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Your goals</h1>
+</header>
+
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">{{ intro }}</p>
+
+<section aria-labelledby="list-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="list-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">{{ listTitle }}</h2>
+<sc-if value="{{ none }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; padding-bottom: 4px; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">The log works without goals. Claude describes what you log and checks nothing until you add one.</p>
+</sc-if>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{ goals }}" as="g" hint-placeholder-count="0">
+<li style="display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid #ECEFEA">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere">{{ g.name }}</span>
+<span style="font-size: 14px; line-height: 20px; color: #4A5852">{{ g.rule }}</span>
+<sc-if value="{{ g.hasCounts }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty; overflow-wrap: anywhere">Counts: {{ g.counts }}</span>
+</sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="b" onClick="{{ g.up }}" disabled="{{ g.first }}" aria-label="{{ g.upLabel }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Move up</button>
+<button class="b" onClick="{{ g.edit }}" aria-label="{{ g.editLabel }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Edit</button>
+<button class="b" onClick="{{ g.remove }}" aria-label="{{ g.removeLabel }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Remove</button>
+</div>
+</li>
+</sc-for>
+</ol>
+<sc-if value="{{ hasNote }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; padding-top: 10px; border-top: 1px solid #ECEFEA; font-size: 14px; line-height: 20px; color: #083F49">{{ note }}</p>
+</sc-if>
+</section>
+
+<section aria-labelledby="add-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="add-h" style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Add a goal</h2>
+
+<button class="b" onClick="{{ openOwn }}" aria-expanded="{{ ownOpen }}" style="width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box; border: 1px solid #7F8B85; border-radius: 12px; background: {{ ownBg }}; color: #14211C; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px; font-weight: 600">{{ ownTitle }}</span><span style="font-size: 14px; line-height: 20px; color: #4A5852">Name it, set a weekly target, say what counts.</span></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; transform: {{ ownRot }}"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<sc-if value="{{ ownOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: #F2F4F0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="g-name" style="font-size: 14px; line-height: 20px; font-weight: 600">Name</label>
+<input id="g-name" type="text" value="{{ fName }}" onChange="{{ setName }}" placeholder="Brisk walking" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">Kind</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ kinds }}" as="o" hint-placeholder-count="3">
+<label class="r"><input type="radio" name="kind" value="{{ o.id }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+<sc-if value="{{ isCount }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<div style="flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<label for="g-target" style="font-size: 14px; line-height: 20px; font-weight: 600">{{ targetLabel }}</label>
+<input id="g-target" type="number" min="0" step="1" inputmode="numeric" value="{{ fTarget }}" onChange="{{ setTarget }}" placeholder="150" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<div style="flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<label for="g-unit" style="font-size: 14px; line-height: 20px; font-weight: 600">Unit</label>
+<input id="g-unit" type="text" value="{{ fUnit }}" onChange="{{ setUnit }}" placeholder="min" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ isNumber }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="g-nunit" style="font-size: 14px; line-height: 20px; font-weight: 600">Unit</label>
+<input id="g-nunit" type="text" value="{{ fNunit }}" onChange="{{ setNunit }}" placeholder="lb" style="width: 160px; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">Better when it goes</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ dirs }}" as="o" hint-placeholder-count="3">
+<label class="r"><input type="radio" name="dir" value="{{ o.id }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="g-counts" style="font-size: 14px; line-height: 20px; font-weight: 600">What counts</label>
+<textarea id="g-counts" rows="3" value="{{ fCounts }}" onChange="{{ setCounts }}" aria-describedby="g-counts-hint" placeholder="Brisk walks and bike rides. Not easy strolls." style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px; line-height: 22px; resize: vertical"></textarea>
+<p id="g-counts-hint" style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852">Claude matches your entries against these words.</p>
+</div>
+<p role="alert" style="margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: #A3271C">{{ fErr }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="b" onClick="{{ saveGoal }}" style="flex: 2 1 140px; min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ saveLabel }}</button>
+<button class="b" onClick="{{ closePanel }}" style="flex: 1 1 100px; min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Cancel</button>
+</div>
+</div>
+</sc-if>
+
+<button class="b" onClick="{{ openNotes }}" aria-expanded="{{ notesOpen }}" style="width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box; border: 1px solid #7F8B85; border-radius: 12px; background: {{ notesBg }}; color: #14211C; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px; font-weight: 600">Suggest from my notes</span><span style="font-size: 14px; line-height: 20px; color: #4A5852">Paste a doctor's note or describe your aim. Claude suggests; you pick.</span></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; transform: {{ notesRot }}"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<sc-if value="{{ notesOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: #F2F4F0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="g-notes" style="font-size: 14px; line-height: 20px; font-weight: 600">Your notes</label>
+<textarea id="g-notes" rows="4" value="{{ notes }}" onChange="{{ setNotes }}" aria-describedby="g-notes-hint" placeholder="Cut the sweet drinks, eat more fish, less white rice, and walk after dinner." style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px; line-height: 22px; resize: vertical"></textarea>
+<p id="g-notes-hint" style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Claude reads this once to suggest goals. The notes themselves are not saved.</p>
+</div>
+<button class="b" onClick="{{ suggest }}" disabled="{{ notesEmpty }}" style="min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Suggest goals</button>
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 20px; font-weight: 600">
+<span class="sp" aria-hidden="true" style="width: 18px; height: 18px; box-sizing: border-box; flex: none; border-radius: 9px; border: 3px solid #B4C9CC; border-top-color: #0B5D6B"></span>Claude is reading your notes
+</div>
+</sc-if>
+<sc-if value="{{ sugNone }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">I found no goal in that. Name a habit, such as "walk after dinner" or "fewer sweet drinks", and ask again.</p>
+</sc-if>
+<sc-if value="{{ sugSome }}" hint-placeholder-val="{{ false }}">
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">Claude suggests these. None is added until you tick it.</legend>
+<sc-for list="{{ sugs }}" as="s" hint-placeholder-count="3">
+<label class="ck"><input type="checkbox" checked="{{ s.on }}" disabled="{{ s.already }}" onChange="{{ s.toggle }}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 21px; font-weight: 600">{{ s.name }}</span><span style="font-size: 14px; line-height: 20px; color: #4A5852">{{ s.rule }}</span><span style="font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">{{ s.from }}</span></span></label>
+</sc-for>
+</fieldset>
+<button class="b" onClick="{{ addPicked }}" disabled="{{ noneTicked }}" style="min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ addPickedLabel }}</button>
+</sc-if>
+</div>
+</sc-if>
+
+<button class="b" onClick="{{ openCommon }}" aria-expanded="{{ commonOpen }}" style="width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box; border: 1px solid #7F8B85; border-radius: 12px; background: {{ commonBg }}; color: #14211C; text-align: left">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; line-height: 22px; font-weight: 600">Pick from common goals</span><span style="font-size: 14px; line-height: 20px; color: #4A5852">Six everyday goals. Each is added only when you tap Add.</span></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; transform: {{ commonRot }}"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<sc-if value="{{ commonOpen }}" hint-placeholder-val="{{ false }}">
+<ul style="list-style: none; margin: 0; padding: 4px 14px; border-radius: 12px; background: #F2F4F0; display: flex; flex-direction: column">
+<sc-for list="{{ common }}" as="c" hint-placeholder-count="6">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #D9DED8">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 21px; font-weight: 600">{{ c.name }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #4A5852">{{ c.rule }}</span>
+</div>
+<button class="b" onClick="{{ c.add }}" disabled="{{ c.already }}" aria-label="{{ c.label }}" style="min-height: 44px; min-width: 72px; padding: 0 14px; border: 1px solid #0B5D6B; border-radius: 10px; background: #FFFFFF; color: #0B5D6B; font-size: 14px; font-weight: 600">{{ c.text }}</button>
+</li>
+</sc-for>
+</ul>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Targets are starting points. Edit any goal after you add it.</p>
+</sc-if>
+</section>
+
+<section aria-labelledby="date-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="date-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">A date to work toward</h2>
+<sc-if value="{{ hasDate }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px">
+<p style="flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 21px; font-weight: 600; text-wrap: pretty">{{ dateText }}</p>
+<button class="b" onClick="{{ removeDate }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Remove</button>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852">Today counts down to it.</p>
+</sc-if>
+<sc-if value="{{ noDate }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Optional. If a check-up or test is coming, add it and Today counts down to it.</p>
+<sc-if value="{{ dateClosed }}" hint-placeholder-val="{{ true }}">
+<button class="b" onClick="{{ openDate }}" style="align-self: flex-start; min-height: 44px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Add a date</button>
+</sc-if>
+<sc-if value="{{ dateOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 12px; background: #F2F4F0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-label" style="font-size: 14px; line-height: 20px; font-weight: 600">What it is</label>
+<input id="d-label" type="text" value="{{ dLabel }}" onChange="{{ setDLabel }}" placeholder="Blood test" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="d-date" style="font-size: 14px; line-height: 20px; font-weight: 600">Date</label>
+<input id="d-date" type="date" value="{{ dDate }}" onChange="{{ setDDate }}" style="width: 200px; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<p role="alert" style="margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: #A3271C">{{ dErr }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="b" onClick="{{ saveDate }}" style="flex: 2 1 140px; min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Save date</button>
+<button class="b" onClick="{{ closeDate }}" style="flex: 1 1 100px; min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Cancel</button>
+</div>
+</div>
+</sc-if>
+</sc-if>
+</section>
+
+<sc-if value="{{ some }}" hint-placeholder-val="{{ false }}">
+<a href="Reminders.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Add reminders for these goals</a>
+</sc-if>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  state = {
+    goals: [], next: 1, panel: '', editing: 0, fErr: '', note: '',
+    f: { name: '', kind: 'more', target: '', unit: '', nunit: '', dir: 'down', counts: '' },
+    notes: '', sug: 'idle', found: [], picked: {},
+    dateOpen: false, dLabel: '', dDate: '', dErr: '', date: null
+  };
+
+  componentWillUnmount() { clearTimeout(this.timer); }
+
+  blank() { return { name: '', kind: 'more', target: '', unit: '', nunit: '', dir: 'down', counts: '' }; }
+
+  lib() {
+    return [
+      { id: 'brisk', keys: ['brisk', 'cardio', 'aerobic', 'exercise', 'cycling', 'walking', 'jog'], g: { name: 'Brisk walking', kind: 'more', target: '150', unit: 'min', counts: 'Brisk walks, cycling, swimming. Not easy strolls.' } },
+      { id: 'strength', keys: ['strength', 'weights', 'gym', 'resistance', 'lift'], g: { name: 'Strength', kind: 'more', target: '2', unit: 'sessions', counts: 'Weights, bands or a body-weight circuit.' } },
+      { id: 'dinnerwalk', keys: ['after dinner', 'dinner walk', 'after meals'], g: { name: 'Dinner walk', kind: 'more', target: '7', unit: 'days', counts: 'A walk of 10 minutes or more after dinner.' } },
+      { id: 'fish', keys: ['fish', 'salmon', 'sardine', 'omega'], g: { name: 'Fish', kind: 'more', target: '2', unit: 'servings', counts: 'Salmon, sardines, mackerel or trout.' } },
+      { id: 'drinks', keys: ['sweet drink', 'sugary', 'soda', 'juice', 'milk tea', 'sweet'], g: { name: 'Sugary drinks', kind: 'less', target: '0', unit: 'drinks', counts: 'Soda, juice, milk tea, sweetened coffee.' } },
+      { id: 'carbs', keys: ['white rice', 'rice', 'bread', 'noodle', 'carb'], g: { name: 'Refined carbs', kind: 'less', target: '3', unit: 'big portions', counts: 'A full bowl of white rice, white bread or noodles. Half a bowl or less does not count.' } },
+      { id: 'alcohol', keys: ['alcohol', 'beer', 'wine', 'spirits'], g: { name: 'Alcohol', kind: 'less', target: '0', unit: 'drinks', counts: 'Beer, wine and spirits.' } },
+      { id: 'weight', keys: ['lose weight', 'my weight', 'weigh in', 'weigh myself', 'pounds', 'scale'], g: { name: 'Weight', kind: 'number', unit: 'lb', dir: 'down', counts: '' } }
+    ];
+  }
+
+  rule(g) {
+    if (g.kind === 'number') return 'A number you log, in ' + g.unit + (g.dir === 'down' ? '. Lower is better.' : g.dir === 'up' ? '. Higher is better.' : '.');
+    if (g.kind === 'more') return 'At least ' + g.target + ' ' + g.unit + ' a week';
+    return g.target === '0' ? 'None: 0 ' + g.unit + ' a week' : 'At most ' + g.target + ' ' + g.unit + ' a week';
+  }
+
+  has(name) {
+    var n = name.toLowerCase();
+    return this.state.goals.some(function (g) { return g.name.toLowerCase() === n; });
+  }
+
+  addGoals(list, note) {
+    var s = this.state, next = s.next;
+    var add = list.map(function (g) { var x = Object.assign({}, g, { id: next }); next += 1; return x; });
+    this.setState({ goals: s.goals.concat(add), next: next, note: note });
+  }
+
+  setF(k, v) { var f = Object.assign({}, this.state.f); f[k] = v; this.setState({ f: f, fErr: '' }); }
+
+  toggle(p) {
+    var s = this.state, open = s.panel === p;
+    this.setState({ panel: open ? '' : p, fErr: '', editing: 0, f: open || p !== 'own' ? this.blank() : s.f, note: '' });
+  }
+
+  saveGoal() {
+    var s = this.state, f = s.f, name = f.name.trim();
+    if (!name) { this.setState({ fErr: 'Give the goal a name.' }); return; }
+    var g = { name: name, kind: f.kind, counts: f.counts.trim() };
+    if (f.kind === 'number') {
+      if (!f.nunit.trim()) { this.setState({ fErr: 'Enter a unit, such as lb.' }); return; }
+      g.unit = f.nunit.trim(); g.dir = f.dir;
+    } else {
+      var n = Number(f.target);
+      if (f.target === '' || !(n >= 0 && n <= 10000) || Math.floor(n) !== n) { this.setState({ fErr: 'Enter a whole number from 0 to 10000.' }); return; }
+      if (!f.unit.trim()) { this.setState({ fErr: 'Enter a unit, such as min or servings.' }); return; }
+      g.target = String(n); g.unit = f.unit.trim();
+    }
+    if (s.editing) {
+      var id = s.editing;
+      this.setState({ goals: s.goals.map(function (x) { return x.id === id ? Object.assign({ id: id }, g) : x; }), editing: 0, panel: '', f: this.blank(), note: 'Saved changes to ' + name + '.' });
+    } else {
+      this.setState({ goals: s.goals.concat([Object.assign({ id: s.next }, g)]), next: s.next + 1, panel: '', f: this.blank(), note: 'Added ' + name + '.' });
+    }
+  }
+
+  suggest() {
+    var self = this, orig = this.state.notes, lower = orig.toLowerCase(), found = [];
+    function clauseAt(i) {
+      var a = i, b = i, stop = '.,;!?\n';
+      while (a > 0 && stop.indexOf(orig.charAt(a - 1)) < 0) a -= 1;
+      while (b < orig.length && stop.indexOf(orig.charAt(b)) < 0) b += 1;
+      return orig.slice(a, b).trim().replace(/^and\s+/i, '');
+    }
+    this.lib().forEach(function (e) {
+      for (var i = 0; i < e.keys.length; i++) {
+        var m = new RegExp('\\b' + e.keys[i]).exec(lower);
+        if (m) { found.push({ id: e.id, quote: clauseAt(m.index), g: e.g }); break; }
+      }
+    });
+    clearTimeout(this.timer);
+    this.setState({ sug: 'reading', found: found, picked: {}, note: '' });
+    this.timer = setTimeout(function () { self.setState({ sug: 'ready' }); }, 1400);
+  }
+
+  dateText(d) {
+    var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var p = d.date.split('-'), y = +p[0], m = +p[1], day = +p[2];
+    var days = Math.round((Date.UTC(y, m - 1, day) - Date.UTC(2026, 11, 9)) / 86400000);
+    var when = days > 1 ? days + ' days away' : days === 1 ? 'tomorrow' : days === 0 ? 'today' : (-days) + ' days ago';
+    return d.label + ', ' + M[m - 1] + ' ' + day + ', ' + y + ' (' + when + ')';
+  }
+
+  renderVals() {
+    var self = this, s = this.state, n = s.goals.length;
+    var goals = s.goals.map(function (g, i) {
+      return {
+        name: g.name, rule: self.rule(g), counts: g.counts, hasCounts: !!g.counts, first: i === 0,
+        upLabel: 'Move ' + g.name + ' up', editLabel: 'Edit ' + g.name, removeLabel: 'Remove ' + g.name,
+        up: function () {
+          var list = self.state.goals.slice(), t = list[i - 1]; list[i - 1] = list[i]; list[i] = t;
+          self.setState({ goals: list, note: g.name + ' moved up. Today shows it one row higher.' });
+        },
+        edit: function () {
+          self.setState({ panel: 'own', editing: g.id, fErr: '', note: '', f: {
+            name: g.name, kind: g.kind, target: g.target || '', unit: g.kind === 'number' ? '' : g.unit,
+            nunit: g.kind === 'number' ? g.unit : '', dir: g.dir || 'down', counts: g.counts || '' } });
+        },
+        remove: function () {
+          self.setState({ goals: self.state.goals.filter(function (x) { return x.id !== g.id; }), editing: 0, note: 'Removed ' + g.name + '. Entries already in your log stay.' });
+        }
+      };
+    });
+    var f = s.f, picked = 0;
+    var sugs = s.found.map(function (x) {
+      var already = self.has(x.g.name), on = !already && !!s.picked[x.id];
+      if (on) picked += 1;
+      return {
+        name: x.g.name, rule: self.rule(x.g), already: already, on: on,
+        from: already ? 'Already in your goals.' : 'From your words: "' + x.quote + '"',
+        toggle: function () { var p = Object.assign({}, self.state.picked); p[x.id] = !p[x.id]; self.setState({ picked: p }); }
+      };
+    });
+    var byId = {};
+    this.lib().forEach(function (e) { byId[e.id] = e; });
+    function opt(key, id, label) {
+      return { id: id, label: label, on: f[key] === id, pick: function () { self.setF(key, id); } };
+    }
+    var DOWN = 'rotate(0deg)', UP = 'rotate(180deg)', OPEN = '#DDEDEE', SHUT = '#FFFFFF';
+    return {
+      none: n === 0, some: n > 0, goals: goals,
+      intro: n === 0
+        ? 'Goals decide what Today shows for your week and what Claude checks your entries against. You start with none.'
+        : 'Today shows one row per goal, in this order. Claude checks your entries against these goals and nothing else.',
+      listTitle: n === 0 ? 'No goals yet' : (n === 1 ? '1 goal' : n + ' goals'),
+      hasNote: !!s.note, note: s.note,
+      ownOpen: s.panel === 'own', notesOpen: s.panel === 'notes', commonOpen: s.panel === 'common',
+      ownBg: s.panel === 'own' ? OPEN : SHUT, notesBg: s.panel === 'notes' ? OPEN : SHUT, commonBg: s.panel === 'common' ? OPEN : SHUT,
+      ownRot: s.panel === 'own' ? UP : DOWN, notesRot: s.panel === 'notes' ? UP : DOWN, commonRot: s.panel === 'common' ? UP : DOWN,
+      openOwn: function () { self.toggle('own'); },
+      openNotes: function () { self.toggle('notes'); },
+      openCommon: function () { self.toggle('common'); },
+      closePanel: function () { self.setState({ panel: '', editing: 0, f: self.blank(), fErr: '' }); },
+      ownTitle: s.editing ? 'Edit goal' : 'Write your own',
+      fName: f.name, fTarget: f.target, fUnit: f.unit, fNunit: f.nunit, fCounts: f.counts, fErr: s.fErr,
+      setName: function (e) { self.setF('name', e.target.value); },
+      setTarget: function (e) { self.setF('target', e.target.value); },
+      setUnit: function (e) { self.setF('unit', e.target.value); },
+      setNunit: function (e) { self.setF('nunit', e.target.value); },
+      setCounts: function (e) { self.setF('counts', e.target.value); },
+      kinds: [opt('kind', 'more', 'Do more'), opt('kind', 'less', 'Do less'), opt('kind', 'number', 'Log a number')],
+      dirs: [opt('dir', 'down', 'Down'), opt('dir', 'up', 'Up'), opt('dir', 'either', 'Either way')],
+      isCount: f.kind !== 'number', isNumber: f.kind === 'number',
+      targetLabel: f.kind === 'less' ? 'At most, per week' : 'At least, per week',
+      saveLabel: s.editing ? 'Save changes' : 'Add goal',
+      saveGoal: function () { self.saveGoal(); },
+      notes: s.notes, notesEmpty: s.notes.trim() === '' || s.sug === 'reading',
+      setNotes: function (e) { self.setState({ notes: e.target.value, sug: 'idle' }); },
+      suggest: function () { self.suggest(); },
+      reading: s.sug === 'reading',
+      sugNone: s.sug === 'ready' && s.found.length === 0,
+      sugSome: s.sug === 'ready' && s.found.length > 0,
+      sugs: sugs, noneTicked: picked === 0,
+      addPickedLabel: picked === 0 ? 'Tick the goals you want' : 'Add ' + picked + (picked === 1 ? ' goal' : ' goals'),
+      addPicked: function () {
+        var st = self.state;
+        var list = st.found.filter(function (x) { return st.picked[x.id] && !self.has(x.g.name); }).map(function (x) { return x.g; });
+        if (!list.length) return;
+        self.addGoals(list, 'Added ' + list.length + (list.length === 1 ? ' goal' : ' goals') + ' from your notes. Edit any of them below.');
+        self.setState({ panel: '', sug: 'idle', found: [], picked: {}, notes: '' });
+      },
+      common: ['brisk', 'strength', 'dinnerwalk', 'fish', 'drinks', 'weight'].map(function (id) {
+        var e = byId[id], already = self.has(e.g.name);
+        return {
+          name: e.g.name, rule: self.rule(e.g), already: already, text: already ? 'Added' : 'Add',
+          label: already ? e.g.name + ' is in your goals' : 'Add ' + e.g.name,
+          add: function () { if (!self.has(e.g.name)) self.addGoals([e.g], 'Added ' + e.g.name + '. Edit it to change the target.'); }
+        };
+      }),
+      hasDate: !!s.date, noDate: !s.date, dateText: s.date ? this.dateText(s.date) : '',
+      dateOpen: s.dateOpen, dateClosed: !s.dateOpen,
+      openDate: function () { self.setState({ dateOpen: true, dErr: '' }); },
+      closeDate: function () { self.setState({ dateOpen: false, dErr: '' }); },
+      dLabel: s.dLabel, dDate: s.dDate, dErr: s.dErr,
+      setDLabel: function (e) { self.setState({ dLabel: e.target.value, dErr: '' }); },
+      setDDate: function (e) { self.setState({ dDate: e.target.value, dErr: '' }); },
+      saveDate: function () {
+        var st = self.state, label = st.dLabel.trim();
+        if (!label || !st.dDate) { self.setState({ dErr: 'Enter what it is and pick a date.' }); return; }
+        self.setState({ date: { label: label, date: st.dDate }, dateOpen: false, dErr: '' });
+      },
+      removeDate: function () { self.setState({ date: null, dLabel: '', dDate: '' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

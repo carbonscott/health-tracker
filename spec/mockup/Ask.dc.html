@@ -28,7 +28,7 @@ button,input,textarea{font:inherit;color:inherit}
 <main style="max-width: 640px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 
 <header style="display: flex; align-items: center; gap: 8px">
-<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<a class="b" href="Week.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
 <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Ask about your log</h1>
 </header>
 
@@ -62,48 +62,42 @@ button,input,textarea{font:inherit;color:inherit}
 <p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Claude answered</p>
 
 <sc-if value="{{ t.isWeek }}" hint-placeholder-val="{{ true }}">
-<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Three days in, you are mostly on plan.</h2>
-<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Exercise</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">40 of 100 aerobic minutes and 1 of 2 strength sessions. Saturday's longer session and Sunday's walk would close the gap.</p></div>
-<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Food and drink</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Fatty fish 1 of 2. One sweet drink, Wednesday's milk tea. No alcohol logged.</p></div>
-<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Dinner walks</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">1 of the first 3 evenings. This is the habit slipping most.</p></div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Three days in, most of your goals are on track.</h2>
+<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Brisk walking and Strength</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">40 of 150 brisk minutes and 1 of 2 strength sessions. The weekend has room to close the gap.</p></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Food and drink</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Fish 1 of 2. One sugary drink against a limit of none: Wednesday's milk tea. No big portions of refined carbs, and no alcohol.</p></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Dinner walk</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">1 of the first 3 evenings. This is the goal slipping most.</p></div>
 <div style="display: flex; flex-direction: column; gap: 2px"><h3 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">Weight</h3><p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">188.6 to 187.4 lb. Too early to read: swings of 1 to 2 lb from day to day are normal.</p></div>
 <p style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #DDEDEE; color: #083F49; font-size: 15px; line-height: 22px; text-wrap: pretty">One thing for tomorrow: swap the afternoon milk tea for unsweetened tea.</p>
 </sc-if>
 
 <sc-if value="{{ t.isFirst }}" hint-placeholder-val="{{ false }}">
 <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">The afternoon sweet drink.</h2>
-<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Sugary drinks are first on your plan because the liver turns fructose straight into triglycerides. You logged one this week: a 16 oz milk tea with boba on Wednesday.</p>
-<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Second, the after-dinner walk. You have done it 1 evening out of 3.</p>
-<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Everything else is on track for week 1.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">It is the only goal you are over. You set Sugary drinks to none, and you logged one this week: a 16 oz milk tea with boba on Wednesday.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Second, your Dinner walk goal. You have done it 1 evening out of 3.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Your other goals are on track.</p>
 </sc-if>
 
 <sc-if value="{{ t.isDoctor }}" hint-placeholder-val="{{ false }}">
 <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Summary for your doctor, Dec 7 to Dec 9</h2>
 <p style="margin: 0; font-size: 15px; line-height: 22px; font-style: italic; text-wrap: pretty">Three days of log. That is too short for conclusions, so this lists what was recorded.</p>
 <ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 22px">
-<li>Aerobic: 40 minutes in 2 brisk walks.</li>
-<li>Strength: 1 home session, one round.</li>
-<li>Diet: 1 serving of fatty fish, 1 sugar-sweetened drink, no alcohol, white rice kept to half a bowl.</li>
+<li>Brisk walking: 40 minutes in 2 walks.</li>
+<li>Strength: 1 session.</li>
+<li>Food and drink: 1 serving of fish, 1 sugary drink, no alcohol, white rice kept to half a bowl.</li>
 <li>Weight: 188.6 to 187.4 lb.</li>
 </ul>
-<h3 style="margin: 4px 0 0; font-size: 14px; line-height: 20px; font-weight: 600">Questions you planned to raise</h3>
-<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 22px">
-<li>A fasting lipid panel in early March.</li>
-<li>Fasting glucose or insulin, liver enzymes, and ApoB.</li>
-<li>10-year cardiovascular risk.</li>
-<li>Thyroid or medication causes.</li>
-</ul>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Built from your goals and your log only.</p>
 </sc-if>
 
 <sc-if value="{{ t.isWalk }}" hint-placeholder-val="{{ false }}">
 <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">It lowers the rise after your biggest meal.</h2>
 <p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">After a meal, triglycerides and glucose in your blood climb for a few hours. Ten to fifteen easy minutes on foot blunts that rise.</p>
-<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">The benefit of a session fades within about two days. That is why your plan asks for a short walk every evening instead of a long one now and then.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">The benefit of a session fades within about two days. That is why a short walk every evening, your Dinner walk goal, does more than a long one now and then.</p>
 </sc-if>
 
 <sc-if value="{{ t.isLast }}" hint-placeholder-val="{{ false }}">
 <h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">There is no last week yet.</h2>
-<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">You started the plan on Monday, Dec 7, so this is the first week in your log. Ask again after Sunday and I can compare the two.</p>
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">Your log starts on Monday, Dec 7, so this is its first week. Ask again after Sunday and I can compare the two.</p>
 </sc-if>
 
 <sc-if value="{{ t.isFree }}" hint-placeholder-val="{{ false }}">
@@ -169,7 +163,7 @@ class Component extends DCLogic {
     function pick(kind, label) { return { label: label, ask: function () { self.ask(kind, label); } }; }
     return {
       starters: [pick('week', 'How am I doing this week?'), pick('first', 'What should I change first?'), pick('doctor', 'Summary for my doctor')],
-      followups: [pick('walk', 'Why does the dinner walk matter?'), pick('last', 'And compared with last week?')],
+      followups: [pick('walk', 'Why does a walk after dinner help?'), pick('last', 'And compared with last week?')],
       thread: s.thread.map(function (t) {
         return {
           q: t.q, loading: t.loading, ready: !t.loading,

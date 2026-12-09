@@ -20,10 +20,9 @@ class UnavailableTest(unittest.TestCase):
         cls.srv = acc.Server()
         cls.addClassCleanup(cls.srv.close)
         cls.srv.start()
-        cls.srv.start_plan("2026-12-07")
 
     def fail_with(self, error):
-        self.srv.stub([{"for": "propose", "error": error}, {"for": "ask", "error": error}])
+        self.srv.stub([{"for": "propose", "error": error}, {"for": "ask", "error": error}, {"for": "goals", "error": error}])
 
     def tell(self):
         return self.srv.post("/api/propose", {"text": "Oatmeal with walnuts at 8", "now": NOW})
@@ -31,18 +30,21 @@ class UnavailableTest(unittest.TestCase):
     def ask(self):
         return self.srv.post("/api/ask", {"question": "How am I doing this week?", "history": [], "now": NOW})
 
+    def suggest(self):
+        return self.srv.post("/api/goals/suggest", {"notes": "Cut the sweet drinks and walk after dinner.", "now": NOW})
+
     def test_each_failure_has_its_own_error(self):
         messages = {}
         for error, code, status in CASES:
             self.fail_with(error)
-            for name, call in (("propose", self.tell), ("ask", self.ask)):
+            for name, call in (("propose", self.tell), ("ask", self.ask), ("suggest", self.suggest)):
                 started = time.time()
                 r = call()
                 self.assertEqual(r.status, status, "%s with Claude failing as %r: %s" % (name, error, r.text[:300]))
                 self.assertEqual(r.error_code(), code)
                 self.assertLess(time.time() - started, 20, "the stub's %r needs no waiting" % error)
                 messages[(error, name)] = r.error_message()
-        for name in ("propose", "ask"):
+        for name in ("propose", "ask", "suggest"):
             three = [messages[(error, name)] for error, _, _ in CASES]
             self.assertEqual(len(set(three)), 3, "the three failures need three different messages: %r" % three)
             self.assertIn("claude auth login", messages[("auth", name)],
@@ -53,8 +55,11 @@ class UnavailableTest(unittest.TestCase):
             self.fail_with(error)
             self.assertEqual(self.tell().error_code(), code)
             before = len(self.srv.entries())
+            self.assertEqual(self.suggest().error_code(), code)
+            goal = self.srv.goal({"name": "Oatmeal days %d" % n, "kind": "more", "target": 5, "unit": "days", "counts": "Oatmeal."})
+            self.assertIn(goal["id"], [g["id"] for g in self.srv.goals()], "a goal written by hand still saves")
             meal = self.srv.create({"kind": "meal", "at": "2026-12-09T08:0%d" % n, "title": "Oatmeal with walnuts, bowl %d" % n,
-                                    "tags": ["added_sugar:none", "whole_grain"]})
+                                    "goals": [acc.link(goal, 1)]})
             weight = self.srv.create({"kind": "weight", "at": "2026-12-09T07:0%d" % n, "pounds": 187.4})
             ids = [e["id"] for e in self.srv.entries()]
             self.assertIn(meal["id"], ids)
@@ -70,16 +75,17 @@ class UnavailableTest(unittest.TestCase):
         r = self.tell()
         self.assertEqual(r.status, 502, r.text[:300])
         self.assertEqual(r.error_code(), "claude_error")
-        r = self.ask()             # the file has no reply for "ask" at all
-        self.assertEqual(r.status, 502, r.text[:300])
-        self.assertEqual(r.error_code(), "claude_error")
+        for call in (self.ask, self.suggest):      # the file has no reply for "ask" or for "goals" at all
+            r = call()
+            self.assertEqual(r.status, 502, r.text[:300])
+            self.assertEqual(r.error_code(), "claude_error")
 
     def test_claude_works_again_once_it_is_back(self):
         self.fail_with("limit")
         self.assertEqual(self.tell().error_code(), "claude_usage_limit")
         self.srv.stub([{"for": "propose", "structured": {"reading": "", "proposals": [
             {"op": "create", "entry": {"kind": "meal", "at": "2026-12-09T08:00", "title": "Oatmeal with walnuts",
-                                       "tags": ["added_sugar:none", "whole_grain"], "line": "On plan."},
+                                       "line": "Oatmeal counts toward your oatmeal days."},
              "why": "time from \"at 8\"."}]}}])
         r = self.tell()
         self.assertEqual(r.status, 200, r.text[:300])

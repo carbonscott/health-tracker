@@ -29,7 +29,7 @@ button,input,textarea{font:inherit;color:inherit}
 <main style="max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 
 <header style="display: flex; align-items: center; gap: 8px">
-<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<a class="b" href="Week.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
 <h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">From a photo</h1>
 </header>
 
@@ -69,15 +69,17 @@ button,input,textarea{font:inherit;color:inherit}
 <p style="margin: 8px 0 0; font-size: 13px; line-height: 18px; color: #4A5852">{{ riceHint }}</p>
 </fieldset>
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
-<span style="padding: 2px 7px; border-radius: 6px; border: 1px solid #DDEDEE; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Fatty fish 1 of 2</span>
+<span style="padding: 2px 7px; border-radius: 6px; border: 1px solid #DDEDEE; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Fish 1 of 2</span>
+<sc-if value="{{ hasCarb }}" hint-placeholder-val="{{ false }}">
 <span style="padding: 2px 7px; border-radius: 6px; border: 1px solid {{ carb.bd }}; background: {{ carb.bg }}; color: {{ carb.fg }}; font-size: 13px; line-height: 18px; font-weight: 600">{{ carb.t }}</span>
+</sc-if>
 </div>
 <p style="margin: 0; font-size: 14px; line-height: 20px; text-wrap: pretty">{{ line }}</p>
 <p style="margin: 0; padding-top: 10px; border-top: 1px solid #ECEFEA; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Why: seven salmon slices are visible on the plate; the rice bowl is half covered by the soup lid. About 80% sure.</p>
 </article>
 <a href="Tell.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Add a detail and ask again</a>
 <div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 16px; background: #F2F4F0; border-top: 1px solid #D9DED8; display: flex; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
 <button class="b" onClick="{{ save }}" style="flex: 2 1 0; min-height: 52px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Save</button>
 </div>
 </sc-if>
@@ -90,7 +92,7 @@ button,input,textarea{font:inherit;color:inherit}
 </div>
 <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">{{ savedNote }}</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
 <button class="b" onClick="{{ unsave }}" style="flex: 1 1 100px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Undo</button>
 </div>
 </section>
@@ -104,15 +106,16 @@ class Component extends DCLogic {
 
   renderVals() {
     var self = this, s = this.state;
-    var ON = { bg: '#DDEDEE', fg: '#0B5D6B', bd: '#DDEDEE' };
-    var WATCH = { bg: '#FBEBD5', fg: '#8A4B0A', bd: '#8A4B0A' };
+    // Tags come only from your goals. Here: Fish (at least 2 servings a week) and
+    // Refined carbs (at most 3 big portions a week; half a bowl or less does not count).
+    var PLAIN = { bg: '#ECEFEA', fg: '#14211C', bd: '#ECEFEA' };
     var k = {
-      few: { label: 'A few bites', words: 'a few bites of white rice', tag: 'Refined carbs: minimal', tone: ON,
-        tail: 'Almost no rice: on plan.' },
-      half: { label: 'Half a bowl', words: 'half bowl of white rice', tag: 'Refined carbs: small', tone: WATCH,
-        tail: 'The rice stayed at half a bowl.' },
-      full: { label: 'A full bowl', words: 'full bowl of white rice', tag: 'Refined carbs: large', tone: WATCH,
-        tail: 'A full bowl of white rice is the part to halve next time.' }
+      few: { label: 'A few bites', words: 'a few bites of white rice', tag: '',
+        tail: 'Almost no rice, so Refined carbs is unchanged.' },
+      half: { label: 'Half a bowl', words: 'half bowl of white rice', tag: '',
+        tail: 'Half a bowl is under your Refined carbs line, so it does not count.' },
+      full: { label: 'A full bowl', words: 'full bowl of white rice', tag: 'Refined carbs 1, limit 3',
+        tail: 'A full bowl counts toward Refined carbs: 1 of your 3 for the week.' }
     };
     var cur = k[s.rice];
     return {
@@ -122,9 +125,9 @@ class Component extends DCLogic {
         return { id: id, label: k[id].label, on: s.rice === id, pick: function () { self.setState({ rice: id, touched: true }); } };
       }),
       riceHint: s.touched ? 'Your answer replaced Claude\'s guess. The entry is marked as edited.' : 'Claude guessed half a bowl. Your answer replaces the guess.',
-      carb: { t: cur.tag, bg: cur.tone.bg, fg: cur.tone.fg, bd: cur.tone.bd },
-      line: 'Seven slices is about one fish serving, your first of two this week. ' + cur.tail,
-      savedNote: 'Fatty fish is now 1 of 2 for the week. The photo itself was not kept.',
+      hasCarb: !!cur.tag, carb: { t: cur.tag, bg: PLAIN.bg, fg: PLAIN.fg, bd: PLAIN.bd },
+      line: 'Seven slices is about one serving, so Fish is 1 of 2 this week. ' + cur.tail,
+      savedNote: 'Fish is now 1 of 2 for the week. The photo itself was not kept.',
       save: function () { self.setState({ phase: 'saved' }); },
       unsave: function () { self.setState({ phase: 'review' }); }
     };

@@ -72,11 +72,13 @@ button,input,textarea{font:inherit;color:inherit}
 </div>
 </sc-if>
 <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; font-variant-numeric: tabular-nums">{{ c.when }}</p>
+<sc-if value="{{ c.hasTags }}" hint-placeholder-val="{{ true }}">
 <div style="display: flex; flex-wrap: wrap; gap: 6px">
-<sc-for list="{{ c.tags }}" as="t" hint-placeholder-count="2">
+<sc-for list="{{ c.tags }}" as="t" hint-placeholder-count="1">
 <span style="padding: 2px 7px; border-radius: 6px; border: 1px solid {{ t.bd }}; background: {{ t.bg }}; color: {{ t.fg }}; font-size: 13px; line-height: 18px; font-weight: 600">{{ t.t }}</span>
 </sc-for>
 </div>
+</sc-if>
 <p style="margin: 0; font-size: 14px; line-height: 20px; text-wrap: pretty">{{ c.line }}</p>
 <p style="margin: 0; padding-top: 8px; border-top: 1px solid #ECEFEA; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Why: {{ c.why }}</p>
 </sc-if>
@@ -100,7 +102,7 @@ button,input,textarea{font:inherit;color:inherit}
 </div>
 <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Your week is updated. Each entry is marked as proposed by Claude, and whether you edited it first.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
 <button class="b" onClick="{{ unsave }}" style="flex: 1 1 100px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Undo</button>
 </div>
 </section>
@@ -108,7 +110,7 @@ button,input,textarea{font:inherit;color:inherit}
 
 <sc-if value="{{ review }}" hint-placeholder-val="{{ true }}">
 <div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 16px; background: #F2F4F0; border-top: 1px solid #D9DED8; display: flex; gap: 8px">
-<a class="b" href="Main.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+<a class="b" href="Week.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
 <button class="b" onClick="{{ save }}" disabled="{{ nothing }}" style="flex: 2 1 0; min-height: 52px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ saveText }}</button>
 </div>
 </sc-if>
@@ -132,16 +134,16 @@ class Component extends DCLogic {
     function tag(t, watch) { var k = watch ? WATCH : ON; return { t: t, bg: k.bg, fg: k.fg, bd: k.bd }; }
     var base = [
       { id: 'a', kind: 'New drink', when: 'Today, 3:10 PM', title: 'Milk tea with boba, 16 oz',
-        tags: [tag('Added sugar: high', true)],
-        line: 'First sweet drink this week. Sugary drinks are the first cut on your plan.',
+        tags: [tag('Sugary drinks 1, limit 0', true)],
+        line: 'Your first sugary drink this week. Your goal for these is none.',
         why: 'time from "just had", size from "the 16 oz".' },
       { id: 'b', kind: 'New meal', when: 'Today, 7:35 AM', title: 'Two eggs, whole-grain toast, black coffee',
-        tags: [tag('No added sugar'), tag('Whole grain')],
-        line: 'On plan.',
+        tags: [],
+        line: 'None of your goals covers this meal, so nothing is counted.',
         why: 'time from "around 7:30". Change it if that is off.' },
       { id: 'c', kind: 'Change', when: 'Mon, Dec 7, 6:20 PM. Was: 15 min.', title: 'Brisk walk, 18 min',
-        tags: [tag('Aerobic 18 of 100 min')],
-        line: 'Monday now counts 18 minutes toward this week.',
+        tags: [tag('Brisk walking 18 of 150 min')],
+        line: 'Monday now counts 18 minutes toward Brisk walking.',
         why: 'matched to the only walk logged on Monday.' }
     ];
     var kept = 0;
@@ -151,7 +153,7 @@ class Component extends DCLogic {
       if (!removed) kept += 1;
       var change = c.kind === 'Change';
       return {
-        kind: c.kind, when: c.when, title: title, tags: c.tags, line: c.line, why: c.why,
+        kind: c.kind, when: c.when, title: title, tags: c.tags, hasTags: c.tags.length > 0, line: c.line, why: c.why,
         pillBg: change ? '#14211C' : '#ECEFEA', pillFg: change ? '#FFFFFF' : '#14211C',
         kept: !removed, removed: removed, editing: editing, reading: !editing,
         inputId: 'title-' + c.id,

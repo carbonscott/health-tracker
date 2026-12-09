@@ -26,12 +26,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# spec/plan.md, "The tag set"
-TAG_SET = {
-    "added_sugar:none", "added_sugar:some", "added_sugar:high",
-    "refined_carbs:minimal", "refined_carbs:small", "refined_carbs:large",
-    "whole_grain", "fatty_fish", "alcohol", "fried_food", "late_meal",
-}
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+V2_DB = FIXTURES / "v2-health.db"              # a database written by v2 (the app at 0ef75f7)
+V2_EXPORT = FIXTURES / "v2-export.json"        # what v2 answered to GET /api/export.json on it
+
+# Words of v2's built-in plan. None may occur in the prompt text of a call to Claude (spec/api.md).
+PLAN_WORDS = ["triglyceride", "90-day", "retest", "added_sugar", "refined_carbs", "fatty_fish",
+              "dinner_walk", "counts_as"]
 
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # never through a proxy
 
@@ -198,11 +199,49 @@ class Server:
             raise AssertionError('GET /api/entries%s did not answer {"entries": [...]}: %s' % (query, r.text[:300]))
         return got
 
-    def start_plan(self, date):
-        r = self.put("/api/plan", {"start_date": date})
-        if r.status != 200:
-            raise AssertionError("PUT /api/plan answered %s: %s" % (r.status, r.text[:300]))
+    # -- goals (spec/api.md, "Goals")
+    def goal(self, fields, now=None):
+        """Add a goal: its fields, or the key of a common goal."""
+        body = {"common": fields} if isinstance(fields, str) else dict(fields)
+        if now is not None:
+            body["now"] = now
+        r = self.post("/api/goals", body)
+        if r.status != 201:
+            raise AssertionError("POST /api/goals %r answered %s: %s" % (body, r.status, r.text[:300]))
         return r.json()
+
+    def goals(self):
+        r = self.get("/api/goals")
+        if r.status != 200:
+            raise AssertionError("GET /api/goals answered %s: %s" % (r.status, r.text[:300]))
+        got = r.json().get("goals")
+        if not isinstance(got, list):
+            raise AssertionError('GET /api/goals did not answer {"goals": [...]}: %s' % r.text[:300])
+        return got
+
+    def week(self, now):
+        r = self.get("/api/week?now=" + now)
+        if r.status != 200:
+            raise AssertionError("GET /api/week answered %s: %s" % (r.status, r.text[:300]))
+        w = r.json()
+        if not isinstance(w.get("rows"), list):
+            raise AssertionError('GET /api/week did not answer {"rows": [...]}: %s' % r.text[:300])
+        return w
+
+    def rows(self, now):
+        """The rows of the week, by the name of their goal."""
+        return {row["name"]: row for row in self.week(now)["rows"]}
+
+    def remind(self, body):
+        r = self.post("/api/reminders", body)
+        if r.status != 201:
+            raise AssertionError("POST /api/reminders %r answered %s: %s" % (body, r.status, r.text[:300]))
+        return r.json()
+
+    def seed_db(self, db_file):
+        """Put a database file into the data folder before the first start."""
+        os.makedirs(self.data, exist_ok=True)
+        shutil.copyfile(str(db_file), os.path.join(self.data, "health.db"))
 
     # -- the Claude stub (spec/claude-stub.md)
     def stub(self, replies):
@@ -221,23 +260,69 @@ class Server:
         if not os.path.isfile(db):
             raise AssertionError("the database file health.db is not in the data folder (%s holds: %s)"
                                  % (self.data, sorted(os.listdir(self.data)) if os.path.isdir(self.data) else "nothing"))
-        copy = tempfile.mkdtemp(prefix="health-acc-db-")
+        return dump_db(db)
+
+    def db_query(self, sql):
+        """The rows one SELECT gives on a copy of <data>/health.db."""
+        return query_db(os.path.join(self.data, "health.db"), sql)
+
+
+def query_db(db_file, sql, args=()):
+    """Run one SELECT on a copy of a database file (with its side files), never on the file itself."""
+    copy = tempfile.mkdtemp(prefix="health-acc-db-")
+    try:
+        for f in glob.glob(str(db_file) + "*"):
+            shutil.copy2(f, copy)
+        conn = sqlite3.connect(os.path.join(copy, os.path.basename(str(db_file))))
         try:
-            for f in self.db_files():
-                shutil.copy2(f, copy)
-            conn = sqlite3.connect(os.path.join(copy, "health.db"))
-            try:
-                out = []
-                tables = [r[0] for r in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
-                for t in tables:
-                    rows = conn.execute('SELECT * FROM "%s"' % t.replace('"', '""')).fetchall()
-                    out.append((t, sorted(repr(r) for r in rows)))
-                return out
-            finally:
-                conn.close()
+            return conn.execute(sql, args).fetchall()
         finally:
-            shutil.rmtree(copy, ignore_errors=True)
+            conn.close()
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+def db_tables(db_file):
+    return [r[0] for r in query_db(
+        db_file, "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+
+
+def db_columns(db_file, table):
+    return [r[1] for r in query_db(db_file, 'PRAGMA table_info("%s")' % table.replace('"', '""'))]
+
+
+def dump_db(db_file):
+    """Every row of every table of a database file, read from a copy of the file."""
+    out = []
+    for t in db_tables(db_file):
+        rows = query_db(db_file, 'SELECT * FROM "%s"' % t.replace('"', '""'))
+        out.append((t, sorted(repr(r) for r in rows)))
+    return out
+
+
+def link(goal, amount=1):
+    """A link from an entry to a goal, as a request carries it."""
+    return {"id": goal["id"], "amount": amount}
+
+
+def links(entry):
+    """The links of an entry the server returned, as (goal name, amount) pairs."""
+    return [(l["name"], l["amount"]) for l in (entry.get("goals") or [])]
+
+
+def plan_word_replies(purpose):
+    """Stub replies that are taken only when a word of v2's plan is in the prompt. Put them first."""
+    out = []
+    for word in PLAN_WORDS:
+        mark = "V2 PLAN WORD IN THE PROMPT: " + word
+        if purpose == "ask":
+            out.append({"for": "ask", "match": [word], "answer": mark})
+        elif purpose == "goals":
+            out.append({"for": "goals", "match": [word], "structured": {"goals": [
+                {"name": mark, "kind": "more", "target": 1, "unit": "x", "counts": "", "from": mark}]}})
+        else:
+            out.append({"for": "propose", "match": [word], "structured": {"reading": mark, "proposals": []}})
+    return out
 
 
 def png_bytes(width=96, height=64):
