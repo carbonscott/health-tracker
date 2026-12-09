@@ -71,7 +71,7 @@ def export_json(req):
 
 
 CSV_COLUMNS = ["id", "kind", "at", "title", "tags", "line", "counts_as", "minutes", "running", "pounds",
-               "source", "ai_proposed", "ai_edited"]
+               "source", "ai_proposed", "ai_edited", "goals"]
 
 
 def _cell(v):
@@ -91,7 +91,8 @@ def export_csv(req):
         w.writerow([_cell(x) for x in (
             e["id"], e["kind"], e["at"], e["title"], " ".join(e["tags"] or []), e["line"],
             e["counts_as"], e["minutes"], e["running"], e["pounds"], e["source"],
-            bool(ai), (ai["edited"] if ai else None))])
+            bool(ai), (ai["edited"] if ai else None),
+            "; ".join("%s=%s" % (l["name"], l["amount"]) for l in e.get("goals") or []))])
     return Raw(200, "text/csv; charset=utf-8", out.getvalue().encode("utf-8"),
                {"Content-Disposition": 'attachment; filename="health-log.csv"'})
 

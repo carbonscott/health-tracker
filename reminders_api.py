@@ -1,28 +1,32 @@
-"""Reminders: the six plan defaults and the user's own, skips, and the one that is due
-(spec/api.md "Reminders"; spec/plan.md "The reminders that come from the plan").
+"""Reminders: the user's own, those added from an idea made from a goal, skips, and the one that
+is due (spec/api.md "Reminders"; spec/plan.md "Reminders"). A new data folder has none: v2's six
+plan defaults are gone, and so is their key.
 
 Reminders show in the app only: there is no push, subscription or notification endpoint.
 
-Used by week_api: due_reminder(conn, now) for Today, skipped_days(conn, key, from, to) for the
-dinner walk row of the week.
+Used by week_api: due_reminder(conn, now) for Today, goal_reminder_days(conn) and
+skipped_goals(conn, day) for the rows of the week.
 """
 
 import datetime as dt
 import json
 
 import entries
+import goals
 import plan
 from web import bad_request, not_found, parse_date, parse_hhmm
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS reminders (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    key      TEXT UNIQUE,                 -- one of the plan's six keys, NULL for the user's own
+    key      TEXT UNIQUE,                 -- v2's plan key; NULL in v3, and nothing reads it
     title    TEXT NOT NULL,
     time     TEXT NOT NULL,               -- HH:MM
     days     TEXT NOT NULL,               -- JSON list of weekday numbers, Monday is 0
     enabled  INTEGER NOT NULL DEFAULT 1,
-    created  TEXT NOT NULL
+    created  TEXT NOT NULL,
+    goal_id  INTEGER,                     -- the goal it was made for, NULL for one the user wrote
+    tap      TEXT                         -- the title of the entry Done logs with one tap, or NULL
 );
 CREATE TABLE IF NOT EXISTS reminder_skips (
     reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
@@ -33,25 +37,13 @@ CREATE TABLE IF NOT EXISTS reminder_skips (
 
 TITLE_MAX = 200
 
-# What the reminder card on Today shows for a plan default: a short heading and one line of detail,
-# for weeks 1 and 2, then from week 3 (spec/plan.md, "Exercise" and "Diet priorities").
-CARD = {
-    "walk": ("After-dinner walk",
-             "10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.",
-             None),
-    "aerobic": ("Brisk walk or cycling",
-                "20 minutes, brisk: you can talk in full sentences but not sing.",
-                "30 minutes, brisk: you can talk in full sentences but not sing."),
-    "strength": ("Strength circuit",
-                 "One round, 10 to 15 reps each: chair squats, push-ups, backpack rows, lunges, glute bridges, a plank.",
-                 "2 to 3 rounds, 10 to 15 reps each: chair squats, push-ups, backpack rows, lunges, glute bridges, a plank."),
-    "long": ("Longer aerobic session",
-             "45 minutes of brisk walking or cycling. How often matters more than how hard.",
-             "45 to 60 minutes of brisk walking or cycling. How often matters more than how hard."),
-    "fish": ("Fatty fish",
-             "About 100 g, or 6 to 8 slices of sashimi: salmon, mackerel, sardines, herring. Two servings a week.",
-             None),
-    "weigh": ("Weigh in", "Same scale, each morning before breakfast.", None),
+# spec/plan.md, "Reminders": the idea of each common goal (by its name and kind): title, time, days, tap
+IDEAS = {
+    ("brisk walking", "more"): ("Brisk walk", "17:30", [0, 2, 5, 6], None),
+    ("strength", "more"): ("Strength session", "18:00", [1, 4], "Strength session"),
+    ("dinner walk", "more"): ("Dinner walk", "19:30", plan.EVERY_DAY, "Walk after dinner"),
+    ("fish", "more"): ("Plan a fish meal", "11:30", [2, 5], None),
+    ("weight", "number"): ("Weigh in", "07:00", plan.EVERY_DAY, None),
 }
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -59,10 +51,30 @@ DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 def init_db(conn):
     plan.init_db(conn)
     conn.executescript(SCHEMA)
-    stamp = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    for key, title, _later, days, time in plan.DEFAULT_REMINDERS:
-        conn.execute("INSERT OR IGNORE INTO reminders (key, title, time, days, enabled, created) "
-                     "VALUES (?, ?, ?, ?, 1, ?)", (key, title, time, json.dumps(days), stamp))
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(reminders)")]
+    for col, decl in (("goal_id", "INTEGER"), ("tap", "TEXT")):      # a v2 database
+        if col not in cols:
+            conn.execute("ALTER TABLE reminders ADD COLUMN %s %s" % (col, decl))
+
+
+def idea_for(goal):
+    """The reminder idea made from a goal, or None for a `less` goal."""
+    if goal["kind"] not in ("more", "number"):
+        return None
+    title, time, days, tap = IDEAS.get((goal["name"].casefold(), goal["kind"]),
+                                       (goal["name"], "18:00", plan.EVERY_DAY, None))
+    return {"goal_id": goal["id"], "goal": goal["name"], "title": title, "time": time, "days": list(days), "tap": tap}
+
+
+def ideas(conn):
+    have = {r[0] for r in conn.execute("SELECT DISTINCT goal_id FROM reminders WHERE goal_id IS NOT NULL")}
+    out = []
+    for g in goals.list_goals(conn):
+        idea = idea_for(g)
+        if idea is not None:
+            idea["added"] = g["id"] in have
+            out.append(idea)
+    return out
 
 
 # -- shapes ----------------------------------------------------------------------------------
@@ -84,39 +96,25 @@ def days_text(days):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def _shape(row, plan_week):
-    key = row["key"]
+def _shape(row):
     days = json.loads(row["days"])
-    title = plan.reminder_title(key, plan_week) if key else row["title"]
-    heading, detail = title, ""
-    if key in CARD:
-        heading, early, later = CARD[key]
-        detail = later if later and (plan_week or 0) >= 3 else early
     return {
         "id": row["id"],
-        "key": key,
-        "own": key is None,
-        "title": title,
+        "key": None,
+        "own": True,
+        "title": row["title"],
         "time": row["time"],
         "days": days,
         "enabled": bool(row["enabled"]),
+        "goal_id": row["goal_id"],
+        "tap": row["tap"],
         "when": "%s, %s" % (days_text(days), _clock(row["time"])),
-        "heading": heading,
-        "detail": detail,
     }
 
 
 def _rows(conn):
-    """The plan defaults in the plan's order, then the user's own, oldest first."""
-    rows = conn.execute("SELECT * FROM reminders").fetchall()
-    defaults = sorted((r for r in rows if r["key"]), key=lambda r: plan.DEFAULT_KEYS.index(r["key"])
-                      if r["key"] in plan.DEFAULT_KEYS else 99)
-    own = sorted((r for r in rows if not r["key"]), key=lambda r: r["id"])
-    return defaults + own
-
-
-def _plan_week(conn, now):
-    return plan.plan_week_of(plan.get_start_date(conn), now[:10])
+    """The user's reminders, oldest first."""
+    return conn.execute("SELECT * FROM reminders ORDER BY id").fetchall()
 
 
 def _row(conn, rid):
@@ -126,29 +124,22 @@ def _row(conn, rid):
     return row
 
 
-def all_reminders(conn, now):
-    week = _plan_week(conn, now)
-    return [_shape(r, week) for r in _rows(conn)]
+def all_reminders(conn, now=None):
+    return [_shape(r) for r in _rows(conn)]
 
 
 # -- due -------------------------------------------------------------------------------------
 
-def _done_keys(conn, day):
-    """The plan keys that the entries of `day` make done."""
+def _done_goals(conn, day):
+    """The goals whose reminders the entries of `day` make done (spec/plan.md, "Reminders"): a
+    `more` goal with an entry linked to it, a `number` goal when there is a weight entry."""
+    log = entries.list_entries(conn, day, day)
+    has_weight = any(e["kind"] == "weight" for e in log)
+    linked = {l["id"] for e in log for l in e.get("goals") or []}
     done = set()
-    for e in entries.list_entries(conn, day, day):
-        if e["kind"] == "weight":
-            done.add("weigh")
-        elif e["kind"] == "exercise":
-            c = e.get("counts_as")
-            if c == "dinner_walk":
-                done.add("walk")
-            elif c == "aerobic":
-                done.update(("aerobic", "long"))
-            elif c == "strength":
-                done.add("strength")
-        elif e["kind"] == "meal" and "fatty_fish" in (e.get("tags") or []):
-            done.add("fish")
+    for g in goals.list_goals(conn):
+        if (g["kind"] == "more" and g["id"] in linked) or (g["kind"] == "number" and has_weight):
+            done.add(g["id"])
     return done
 
 
@@ -161,13 +152,13 @@ def due_reminder(conn, now):
     not after now, neither done nor skipped; of several, the one with the latest time."""
     day, hhmm = now[:10], now[11:16]
     weekday = dt.date.fromisoformat(day).weekday()
-    done = _done_keys(conn, day)
+    done = _done_goals(conn, day)
     skipped = _skipped_ids(conn, day)
     best = None
-    for r in all_reminders(conn, now):
+    for r in all_reminders(conn):
         if not r["enabled"] or weekday not in r["days"] or r["time"] > hhmm:
             continue
-        if r["id"] in skipped or (r["key"] and r["key"] in done):
+        if r["id"] in skipped or (r["goal_id"] is not None and r["goal_id"] in done):
             continue
         if best is None or r["time"] >= best["time"]:
             best = r
@@ -176,11 +167,25 @@ def due_reminder(conn, now):
     return best
 
 
-def skipped_days(conn, key, date_from, date_to):
-    """The days in [date_from, date_to] on which the plan reminder `key` was skipped."""
-    return [r[0] for r in conn.execute(
-        "SELECT s.date FROM reminder_skips s JOIN reminders r ON r.id = s.reminder_id "
-        "WHERE r.key = ? AND s.date >= ? AND s.date <= ? ORDER BY s.date", (key, date_from, date_to))]
+def goal_reminder_days(conn):
+    """{goal id: the weekdays on which a reminder made for it is switched on}."""
+    out = {}
+    for r in all_reminders(conn):
+        if r["enabled"] and r["goal_id"] is not None:
+            out.setdefault(r["goal_id"], set()).update(r["days"])
+    return out
+
+
+def skipped_goals(conn, day):
+    """The goals whose reminder for `day` was skipped: each of their reminders switched on and
+    scheduled that day is skipped."""
+    weekday = dt.date.fromisoformat(day).weekday()
+    skipped = _skipped_ids(conn, day)
+    seen = {}
+    for r in all_reminders(conn):
+        if r["enabled"] and r["goal_id"] is not None and weekday in r["days"]:
+            seen[r["goal_id"]] = seen.get(r["goal_id"], True) and r["id"] in skipped
+    return {g for g, all_skipped in seen.items() if all_skipped}
 
 
 # -- handlers --------------------------------------------------------------------------------
@@ -215,16 +220,34 @@ def _time(value):
 
 
 def list_handler(req):
-    return {"reminders": all_reminders(req.conn, req.now)}
+    return {"reminders": all_reminders(req.conn)}
+
+
+def ideas_handler(req):
+    return {"ideas": ideas(req.conn)}
 
 
 def create_handler(req):
+    """A reminder the user wrote, or, with goal_id, one made for a goal from its idea; the
+    request's own title, time or days go before the idea's."""
     b = req.body
-    title, time, days = _title(b.get("title")), _time(b.get("time")), _days(b.get("days"))
+    goal_id, tap, idea = b.get("goal_id"), None, None
+    if goal_id is not None:
+        if not isinstance(goal_id, int) or isinstance(goal_id, bool):
+            bad_request("There is no such goal to remind you of.")
+        found = [g for g in goals.list_goals(req.conn) if g["id"] == goal_id]
+        if not found:
+            bad_request("There is no such goal to remind you of.")
+        idea = idea_for(found[0])
+        if idea is not None:
+            tap = idea["tap"]
+    title = _title(b.get("title")) if b.get("title") is not None or idea is None else idea["title"]
+    time = _time(b.get("time")) if b.get("time") is not None or idea is None else idea["time"]
+    days = _days(b.get("days")) if b.get("days") is not None or idea is None else list(idea["days"])
     stamp = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    cur = req.conn.execute("INSERT INTO reminders (key, title, time, days, enabled, created) VALUES (NULL, ?, ?, ?, 1, ?)",
-                           (title, time, json.dumps(days), stamp))
-    return 201, _shape(_row(req.conn, cur.lastrowid), _plan_week(req.conn, req.now))
+    cur = req.conn.execute("INSERT INTO reminders (key, title, time, days, enabled, created, goal_id, tap) "
+                           "VALUES (NULL, ?, ?, ?, 1, ?, ?, ?)", (title, time, json.dumps(days), stamp, goal_id, tap))
+    return 201, _shape(_row(req.conn, cur.lastrowid))
 
 
 def patch_handler(req):
@@ -236,9 +259,6 @@ def patch_handler(req):
             bad_request("enabled must be true or false.")
         sets.append("enabled = ?")
         args.append(1 if b["enabled"] else 0)
-    own_fields = [k for k in ("title", "time", "days") if k in b]
-    if own_fields and row["key"]:
-        bad_request("A reminder from the plan can only be switched on or off.")
     if "title" in b:
         sets.append("title = ?")
         args.append(_title(b["title"]))
@@ -250,13 +270,11 @@ def patch_handler(req):
         args.append(json.dumps(_days(b["days"])))
     if sets:
         req.conn.execute("UPDATE reminders SET %s WHERE id = ?" % ", ".join(sets), args + [row["id"]])
-    return _shape(_row(req.conn, row["id"]), _plan_week(req.conn, req.now))
+    return _shape(_row(req.conn, row["id"]))
 
 
 def delete_handler(req):
     row = _row(req.conn, req.params[0])
-    if row["key"]:
-        bad_request("A reminder from the plan cannot be deleted. Switch it off instead.")
     req.conn.execute("DELETE FROM reminder_skips WHERE reminder_id = ?", (row["id"],))
     req.conn.execute("DELETE FROM reminders WHERE id = ?", (row["id"],))
     return {"ok": True, "deleted": row["id"]}
@@ -275,18 +293,19 @@ def skip_handler(req):
     row = _row(req.conn, req.params[0])
     day = _skip_date(req, req.body.get("date"))
     req.conn.execute("INSERT OR IGNORE INTO reminder_skips (reminder_id, date) VALUES (?, ?)", (row["id"], day))
-    return {"ok": True, "date": day, "reminder": _shape(row, _plan_week(req.conn, req.now))}
+    return {"ok": True, "date": day, "reminder": _shape(row)}
 
 
 def unskip_handler(req):
     row = _row(req.conn, req.params[0])
     day = _skip_date(req, req.query.get("date") or req.body.get("date"))
     req.conn.execute("DELETE FROM reminder_skips WHERE reminder_id = ? AND date = ?", (row["id"], day))
-    return {"ok": True, "date": day, "reminder": _shape(row, _plan_week(req.conn, req.now))}
+    return {"ok": True, "date": day, "reminder": _shape(row)}
 
 
 ROUTES = [
     ("GET", r"/api/reminders", list_handler),
+    ("GET", r"/api/reminders/ideas", ideas_handler),
     ("POST", r"/api/reminders", create_handler),
     ("PATCH", r"/api/reminders/(\d+)", patch_handler),
     ("DELETE", r"/api/reminders/(\d+)", delete_handler),

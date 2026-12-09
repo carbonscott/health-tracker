@@ -38,7 +38,8 @@ PORT = int(os.environ.get("PORT") or "8430")
 STUB_PATH = os.environ.get("HEALTH_CLAUDE_STUB") or None
 
 # The API modules, in this order. A module whose file does not exist is skipped.
-MODULES = ["entries_api", "week_api", "reminders_api", "propose_api", "ask_api", "page_api"]
+MODULES = ["entries_api", "goals_api", "week_api", "reminders_api", "propose_api", "goals_suggest_api", "ask_api",
+           "page_api"]
 BODY_LIMIT = 16 * 1024 * 1024      # a photo comes as base64 in the body
 
 
@@ -50,6 +51,66 @@ def connect():
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 30000")
     return conn
+
+
+# -- the upgrade from v2 -----------------------------------------------------------------------
+
+SCHEMA_VERSION = 3                 # PRAGMA user_version of a database this version has opened
+V2_PRESET_REMINDERS = ("walk", "aerobic", "strength", "long", "fish", "weigh")
+
+
+def _tables(conn):
+    return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+
+def upgrade_v2():
+    """Upgrade a database written by v2, once (spec/api.md, "A database from v2"): first a copy of
+    the file as it is to backups/before-v3-<UTC time>.db, then the plan targets and the six preset
+    reminders (with their skips) go; everything else stays as it was. A new data folder, or a
+    database this version has opened before, is left alone. Raises when the copy fails: then
+    nothing is changed and the server does not start."""
+    if not DB_PATH.exists():
+        return None
+    conn = connect()
+    try:
+        if conn.execute("PRAGMA user_version").fetchone()[0] >= SCHEMA_VERSION:
+            return None
+        tables = _tables(conn)
+        if "entries" not in tables:          # not a database of this app yet
+            return None
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        target = BACKUP_DIR / ("before-v3-%s.db" % stamp)
+        tmp = BACKUP_DIR / (".before-v3-%s.db.tmp" % stamp)
+        dst = sqlite3.connect(str(tmp))
+        try:
+            conn.backup(dst)
+        finally:
+            dst.close()
+        os.replace(str(tmp), str(target))
+
+        if "plan_targets" in tables:
+            conn.execute("DELETE FROM plan_targets")
+        if "reminders" in tables:
+            marks = ", ".join("?" * len(V2_PRESET_REMINDERS))
+            if "reminder_skips" in tables:
+                conn.execute("DELETE FROM reminder_skips WHERE reminder_id IN "
+                             "(SELECT id FROM reminders WHERE key IN (%s))" % marks, V2_PRESET_REMINDERS)
+            conn.execute("DELETE FROM reminders WHERE key IN (%s)" % marks, V2_PRESET_REMINDERS)
+        conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
+        conn.commit()
+        return target
+    finally:
+        conn.close()
+
+
+def mark_version():
+    conn = connect()
+    try:
+        conn.execute("PRAGMA user_version = %d" % SCHEMA_VERSION)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 # -- backups -----------------------------------------------------------------------------------
@@ -259,12 +320,14 @@ class Server(ThreadingHTTPServer):
 
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    upgrade_v2()
     conn = connect()
     try:
         load_modules(conn)
         conn.commit()
     finally:
         conn.close()
+    mark_version()
     snapshot()
     threading.Thread(target=backup_loop, name="backups", daemon=True).start()
 
