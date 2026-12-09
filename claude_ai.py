@@ -46,6 +46,23 @@ CLAUDE_ENV = {
 
 PROPOSE_MODEL = os.environ.get("HEALTH_PROPOSE_MODEL", "sonnet")
 ASK_MODEL = os.environ.get("HEALTH_ASK_MODEL", "sonnet")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")      # Claude Code's --effort levels
+
+
+def _effort(value):
+    v = (value or "").strip().lower()
+    return v if v in EFFORTS else None
+
+
+# A proposal must come back within 45 s: low effort (less thinking before the answer) for it.
+PROPOSE_EFFORT = _effort(os.environ.get("HEALTH_PROPOSE_EFFORT", "low"))
+ASK_EFFORT = _effort(os.environ.get("HEALTH_ASK_EFFORT", ""))
+
+# The sign-in stays in Claude Code's own store: it must never be in the app's environment.
+for _name in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"):
+    if os.environ.get(_name):
+        print("WARNING: %s is set in the health tracker's environment. Remove it and use "
+              "`claude auth login` (or ANTHROPIC_API_KEY in the service's env file)." % _name, flush=True)
 
 _slots = threading.BoundedSemaphore(2)    # at most two Claude runs at a time
 
@@ -66,10 +83,10 @@ def signed_out() -> ClaudeError:
                        "To fix it, run this on the VM: claude auth login", 503)
 
 
-def usage_limit() -> ClaudeError:
+def usage_limit(resets: str | None = None) -> ClaudeError:
+    when = ("It resets at %s." % resets) if resets else "Try Claude again later."
     return ClaudeError("claude_usage_limit",
-                       "Claude's usage limit is reached. Entries you add by hand still save; try Claude again later.",
-                       429)
+                       "Claude's usage limit is reached. %s Entries you add by hand still save." % when, 429)
 
 
 def timed_out(seconds: float) -> ClaudeError:
@@ -77,11 +94,15 @@ def timed_out(seconds: float) -> ClaudeError:
                        "Claude did not answer within %d seconds. Nothing was saved; try again." % round(seconds), 504)
 
 
+def too_many_steps() -> ClaudeError:
+    return ClaudeError("claude_error", "Claude needed too many steps for this one. Try a simpler question.", 502)
+
+
 def other_failure(detail: str) -> ClaudeError:
     return ClaudeError("claude_error", "Claude could not answer: " + " ".join(str(detail).split())[:200], 502)
 
 
-STUB_ERRORS = {"auth": signed_out, "limit": usage_limit, "timeout": lambda: timed_out(45)}
+STUB_ERRORS = {"auth": lambda t: signed_out(), "limit": lambda t: usage_limit(), "timeout": timed_out}
 
 
 class PhotoError(Exception):
@@ -132,7 +153,7 @@ def stub_path() -> str | None:
     return os.environ.get(STUB_ENV) or None
 
 
-def _stub_reply(purpose: str, prompt_text: str, has_photo: bool) -> dict:
+def _stub_reply(purpose: str, prompt_text: str, has_photo: bool, timeout_s: float) -> dict:
     """The first reply of the stub file that fits this call (spec/claude-stub.md)."""
     path = stub_path()
     try:
@@ -152,10 +173,13 @@ def _stub_reply(purpose: str, prompt_text: str, has_photo: bool) -> dict:
             continue
         delay = reply.get("delay_s")
         if isinstance(delay, (int, float)) and not isinstance(delay, bool) and delay > 0:
-            time.sleep(min(float(delay), 120.0))
+            if delay > timeout_s:          # as long as a real call may take, and no longer
+                time.sleep(timeout_s)
+                raise timed_out(timeout_s)
+            time.sleep(float(delay))
         error = reply.get("error")
         if error is not None:
-            raise STUB_ERRORS.get(error, lambda: other_failure("the stub reports %r." % error))()
+            raise STUB_ERRORS.get(error, lambda t: other_failure("the stub reports %r." % error))(timeout_s)
         return reply
     raise ClaudeError("claude_error", "No stub reply fits this %s call (%s)." % (purpose, STUB_ENV), 502)
 
@@ -166,7 +190,7 @@ def propose(system_prompt: str, user_text: str, *, jpeg: bytes | None, schema: d
             timeout_s: float = 45.0) -> dict:
     """Claude's structured answer to a proposal call. Raises ClaudeError."""
     if stub_path():
-        reply = _stub_reply("propose", system_prompt + "\n\n" + user_text, jpeg is not None)
+        reply = _stub_reply("propose", system_prompt + "\n\n" + user_text, jpeg is not None, timeout_s)
         structured = reply.get("structured")
         if not isinstance(structured, dict):
             raise other_failure("the stub reply for propose has no structured answer.")
@@ -175,8 +199,9 @@ def propose(system_prompt: str, user_text: str, *, jpeg: bytes | None, schema: d
     if jpeg is not None:
         content.insert(0, {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                        "data": base64.b64encode(jpeg).decode("ascii")}})
+    # max_turns=3: a structured answer is usually one turn, but Claude Code sometimes needs another
     result = _run_real(content, system_prompt=system_prompt, model=PROPOSE_MODEL, timeout_s=timeout_s,
-                       max_turns=1, output_schema=schema, sql=None)
+                       max_turns=3, output_schema=schema, sql=None, effort=PROPOSE_EFFORT)
     structured = getattr(result, "structured_output", None)
     if not isinstance(structured, dict):
         raise other_failure("its answer was not in the expected format.")
@@ -187,7 +212,7 @@ def ask(system_prompt: str, user_text: str, *, run_sql, timeout_s: float = 120.0
     """(answer, number of SQL statements run) for a question. `run_sql(query)` returns
     (text, is_error) and is the only tool Claude has. Raises ClaudeError."""
     if stub_path():
-        reply = _stub_reply("ask", system_prompt + "\n\n" + user_text, False)
+        reply = _stub_reply("ask", system_prompt + "\n\n" + user_text, False, timeout_s)
         if "answer" not in reply and "sql" not in reply:
             raise other_failure("the stub reply for ask has no answer.")
         answer = str(reply.get("answer") or "")
@@ -200,7 +225,8 @@ def ask(system_prompt: str, user_text: str, *, run_sql, timeout_s: float = 120.0
         return answer, len(statements)
     calls: list = []
     result = _run_real([{"type": "text", "text": user_text}], system_prompt=system_prompt, model=ASK_MODEL,
-                       timeout_s=timeout_s, max_turns=12, output_schema=None, sql=(run_sql, calls))
+                       timeout_s=timeout_s, max_turns=12, output_schema=None, sql=(run_sql, calls),
+                       effort=ASK_EFFORT)
     answer = (getattr(result, "result", None) or "").strip()
     if not answer:
         raise other_failure("it gave no answer.")
@@ -209,7 +235,7 @@ def ask(system_prompt: str, user_text: str, *, run_sql, timeout_s: float = 120.0
 
 # ---------- the real Claude, through the Agent SDK ----------
 
-def _run_real(content, *, system_prompt, model, timeout_s, max_turns, output_schema, sql):
+def _run_real(content, *, system_prompt, model, timeout_s, max_turns, output_schema, sql, effort=None):
     try:
         import claude_agent_sdk  # noqa: F401  (only ever imported here, never with the stub set)
     except ImportError:
@@ -220,16 +246,20 @@ def _run_real(content, *, system_prompt, model, timeout_s, max_turns, output_sch
     workdir = tempfile.mkdtemp(prefix="health-claude-")     # empty, outside the data folder and the checkout
     try:
         coro = _run_async(content, system_prompt=system_prompt, model=model, max_turns=max_turns,
-                          output_schema=output_schema, sql=sql, workdir=workdir)
+                          output_schema=output_schema, sql=sql, workdir=workdir, effort=effort)
         return asyncio.run(asyncio.wait_for(coro, timeout_s))
     except asyncio.TimeoutError:
         raise timed_out(timeout_s)
+    except ClaudeError:
+        raise
+    except Exception as e:          # anything else the SDK raises is still Claude failing, not the server
+        raise classify(str(e))
     finally:
         _slots.release()
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-async def _run_async(content, *, system_prompt, model, max_turns, output_schema, sql, workdir):
+async def _run_async(content, *, system_prompt, model, max_turns, output_schema, sql, workdir, effort=None):
     from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, CLINotFoundError, ResultMessage,
                                   create_sdk_mcp_server, query, tool)
 
@@ -237,8 +267,14 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
     if sql is not None:
         run_sql, calls = sql
 
+        try:
+            from claude_agent_sdk import ToolAnnotations
+            extra = {"annotations": ToolAnnotations(readOnlyHint=True)}
+        except ImportError:
+            extra = {}
+
         @tool("sql", "Run one read-only SQLite SELECT on a copy of the health log. "
-                     "Returns at most 200 rows as 'col | col' lines.", {"query": str})
+                     "Returns at most 200 rows as 'col | col' lines.", {"query": str}, **extra)
         async def sql_tool(args):
             calls.append(args.get("query"))
             text, is_error = run_sql(str(args.get("query") or ""))
@@ -251,6 +287,7 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
         yield {"type": "user", "message": {"role": "user", "content": content}}
 
     stderr_tail: collections.deque = collections.deque(maxlen=20)
+    extra_options = {"effort": effort} if effort else {}
     options = ClaudeAgentOptions(
         model=model,
         max_turns=max_turns,
@@ -266,6 +303,7 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
         env=CLAUDE_ENV,
         stderr=lambda line: stderr_tail.append(line[-300:]),
         output_format={"type": "json_schema", "schema": output_schema} if output_schema else None,
+        **extra_options,
     )
     result, kind = None, None
     try:
@@ -282,6 +320,8 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
         raise classify("%s %s" % (e, " ".join(stderr_tail)), kind)
     if result is None:
         raise classify(" ".join(stderr_tail) or "Claude Code ended without an answer", kind)
+    if result.subtype == "error_max_turns":
+        raise too_many_steps()
     if result.is_error or result.subtype != "success":
         detail = " ".join([str(result.result or ""), *map(str, getattr(result, "errors", None) or []), result.subtype])
         raise classify(detail, kind, getattr(result, "api_error_status", None))
@@ -291,8 +331,11 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
 def classify(detail: str, kind: str | None = None, status: int | None = None) -> ClaudeError:
     """Map what Claude Code reported to one of the API's errors: structured signals first, then text."""
     d = (detail or "").lower()
+    if "maximum number of turns" in d or "max_turns" in d:
+        return too_many_steps()
     if kind == "rate_limit" or status == 429 or re.search(r"usage limit|rate limit|hit your limit|\b429\b", d):
-        return usage_limit()
+        m = re.search(r"resets?(?: at)? (\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b", d)
+        return usage_limit("%d:%s %sM" % (int(m.group(1)), m.group(2) or "00", m.group(3).upper()) if m else None)
     if kind == "authentication_failed" or status in (401, 403) or re.search(
             r"not logged in|please run /login|log ?in expired|invalid api key|oauth token has expired|"
             r"authentication|\b401\b", d):
