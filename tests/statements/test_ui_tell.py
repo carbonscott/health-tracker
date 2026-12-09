@@ -1,5 +1,6 @@
-"""Statement `ui-tell`: Tell Claude and Review work as the mockup's boards 2 and 3 show them
-(spec/mockup/Tell.dc.html, Review.dc.html), with the waits and failures of board 7."""
+"""Statement `ui-tell`: Tell Claude and Review work as the mockup's boards 5 and 6 show them
+(spec/mockup/Tell.dc.html, Review.dc.html), with the waits and failures of board 10. Claude's
+proposals carry links to the user's goals, and the cards show them as chips that name the goal."""
 
 import unittest
 
@@ -10,17 +11,16 @@ from ui import UITest, squash
 NOW = "2026-12-09T15:12"
 SENTENCE = ("Just had a milk tea with boba, the 16 oz. I forgot to log breakfast: two eggs, whole-grain toast "
             "and black coffee, around 7:30. And Monday's walk was 18 minutes, not 15.")
-LOG = [   # what is in the log when the sentence is written
+LOG = [   # what is in the log when the sentence is written; a link names its goal
     {"kind": "weight", "at": "2026-12-07T07:05", "pounds": 188.6},
-    {"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 15 min", "counts_as": "aerobic", "minutes": 15},
-    {"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength circuit, one round", "counts_as": "strength", "minutes": 20},
+    {"kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 15 min", "minutes": 15, "goals": [("Brisk walking", 15)]},
+    {"kind": "exercise", "at": "2026-12-08T18:00", "title": "Strength session", "minutes": 20, "goals": [("Strength", 1)]},
     {"kind": "meal", "at": "2026-12-09T12:25", "title": "Salmon sashimi (7 slices), seaweed salad, miso soup, half bowl of white rice",
-     "tags": ["fatty_fish", "refined_carbs:small"]},
+     "goals": [("Fish", 1)]},
 ]
-DRINK = {"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz", "tags": ["added_sugar:high"],
-         "line": "First sweet drink this week. Sugary drinks are the first cut on your plan."}
-BREAKFAST = {"kind": "meal", "at": "2026-12-09T07:35", "title": "Two eggs, whole-grain toast, black coffee",
-             "tags": ["added_sugar:none", "whole_grain"], "line": "On plan."}
+DRINK_LINE = "Your first sugary drink this week. Your goal for these is none."
+BREAKFAST_LINE = "None of your goals covers this meal, so nothing is counted."
+WALK_LINE = "Monday now counts 18 minutes toward Brisk walking."
 
 
 class TellBase(UITest):
@@ -31,11 +31,18 @@ class TellBase(UITest):
         return self.entries(title="Brisk walk, 15 min")[0]["id"]
 
     def claude_proposes(self, **reply):
+        """Claude (the stub) answers the sentence as board 6 shows: a drink linked to Sugary
+        drinks, a breakfast no goal covers, and Monday's walk corrected to 18 brisk minutes."""
+        drink = {"kind": "drink", "at": "2026-12-09T15:10", "title": "Milk tea with boba, 16 oz",
+                 "goals": [{"id": self.goal_ids["Sugary drinks"], "amount": 1}], "line": DRINK_LINE}
+        breakfast = {"kind": "meal", "at": "2026-12-09T07:35", "title": "Two eggs, whole-grain toast, black coffee",
+                     "goals": [], "line": BREAKFAST_LINE}
         self.srv.stub([dict({"for": "propose", "match": ["milk tea with boba"], "structured": {"reading": "", "proposals": [
-            {"op": "create", "entry": DRINK, "why": 'time from "just had", size from "the 16 oz".'},
-            {"op": "create", "entry": BREAKFAST, "why": 'time from "around 7:30". Change it if that is off.'},
+            {"op": "create", "entry": drink, "why": 'time from "just had", size from "the 16 oz".'},
+            {"op": "create", "entry": breakfast, "why": 'time from "around 7:30". Change it if that is off.'},
             {"op": "update", "id": self.walk_id(),
-             "patch": {"title": "Brisk walk, 18 min", "minutes": 18, "line": "Monday now counts 18 minutes toward this week."},
+             "patch": {"title": "Brisk walk, 18 min", "minutes": 18, "goals": [{"id": self.goal_ids["Brisk walking"], "amount": 18}],
+                       "line": WALK_LINE},
              "why": "matched to the only walk logged on Monday."}]}}, **reply)])
 
     def to_tell(self):
@@ -79,13 +86,17 @@ class TellTest(TellBase):
         self.gone(review, "Claude is reading your words.")
         text = self.text(review, "Brisk walk, 18 min").lower()        # the kind pills are upper-cased by the style sheet
         for piece in ("You wrote, 3:12 PM", "New drink", "New meal", "Change",
-                      "Milk tea with boba, 16 oz", "Today, 3:10 PM", "Added sugar: high",
-                      "First sweet drink this week. Sugary drinks are the first cut on your plan.",
+                      "Milk tea with boba, 16 oz", "Today, 3:10 PM", "Sugary drinks 1, limit 0", DRINK_LINE,
                       'Why: time from "just had", size from "the 16 oz".',
-                      "Two eggs, whole-grain toast, black coffee", "Today, 7:35 AM", "No added sugar", "Whole grain",
-                      "Brisk walk, 18 min", "Mon, Dec 7, 6:20 PM. Was: 15 min.",
-                      "Monday now counts 18 minutes toward this week.", "Why: matched to the only walk logged on Monday."):
+                      "Two eggs, whole-grain toast, black coffee", "Today, 7:35 AM", BREAKFAST_LINE,
+                      "Brisk walk, 18 min", "Mon, Dec 7, 6:20 PM. Was: 15 min.", "Brisk walking 18 of 150 min",
+                      WALK_LINE, "Why: matched to the only walk logged on Monday."):
             self.assertIn(piece.lower(), text, "the review should show %r" % piece)
+        # the chips name goals: the drink is over its limit (amber), the walk counts (teal), the breakfast has none
+        drink = self.card(review, "Milk tea with boba, 16 oz")
+        expect(drink.get_by_text("Sugary drinks 1, limit 0", exact=True)).to_have_css("color", "rgb(138, 75, 10)")
+        walk = self.card(review, "Brisk walk, 18 min")
+        expect(walk.get_by_text("Brisk walking 18 of 150 min", exact=True)).to_have_css("color", "rgb(11, 93, 107)")
         expect(self.control(review, "Save 3 changes")).to_be_enabled()
         self.assertEqual(len(self.srv.entries()), len(LOG), "nothing is stored before Save")
 
@@ -115,14 +126,16 @@ class TellTest(TellBase):
         breakfast = log["Two eggs, whole-grain toast, black coffee, an orange"]
         self.assertEqual((breakfast["ai"], breakfast["source"], breakfast["at"]),
                          ({"proposed": True, "edited": True}, "typed", "2026-12-09T07:35"))
+        self.assertEqual(breakfast["goals"], [], "a meal no goal covers is counted nowhere")
         walk = log["Brisk walk, 18 min"]
         self.assertEqual((walk["minutes"], walk["ai"]), (18, {"proposed": True, "edited": False}))
+        self.assertEqual([(l["name"], l["amount"]) for l in walk["goals"]], [("Brisk walking", 18)])
         self.assertEqual(len(log), len(LOG) + 1)
 
         self.press(review, "Back to Today")
         today = self.screen("today")
         self.see(today, "Two eggs, whole-grain toast, black coffee, an orange")
-        self.text(self.card(today, "This week against the plan"), "18 of 100 min")
+        self.text(self.card(today, "This week, your goals"), "18 of 150 min")
 
     def test_saved_can_be_undone(self):
         self.claude_proposes()
@@ -134,6 +147,8 @@ class TellTest(TellBase):
         self.press(review, "Undo")
         self.wait_for("Undo takes the two new entries out and puts the walk back to 15 minutes",
                       lambda: len(self.srv.entries()) == len(LOG) and self.entries(title="Brisk walk, 15 min"))
+        walk = self.entries(title="Brisk walk, 15 min")[0]
+        self.assertEqual([(l["name"], l["amount"]) for l in walk["goals"]], [("Brisk walking", 15)], "Undo puts the walk's link back too")
         expect(self.control(review, "Save 3 changes")).to_be_visible()
 
     def test_everything_removed_leaves_nothing_to_save(self):
@@ -211,6 +226,36 @@ class TellStatesTest(TellBase):
         expect(tell.get_by_label("Your words")).to_have_value("Oatmeal with walnuts at 8")
         self.offline(False)
         expect(self.control(tell, "Send to Claude")).to_be_enabled()
+
+
+class NoGoalsTest(TellBase):
+    """Board 10, "No goals yet": a meal with nothing to check it against."""
+    GOALS = []
+    REMINDERS = []
+    LOG = []
+    NOW = "2026-12-09T08:05"
+
+    def test_without_goals_a_meal_has_no_chips_and_no_verdict(self):
+        # Whatever Claude answers, while there are no goals the server sends no links and no line.
+        self.srv.stub([{"for": "propose", "match": ["Oatmeal with walnuts"], "structured": {"reading": "", "proposals": [
+            {"op": "create", "entry": {"kind": "meal", "at": "2026-12-09T08:00", "title": "Oatmeal with walnuts and blueberries",
+                                       "goals": [{"id": 1, "amount": 1}], "line": "On track for your goals."},
+             "why": 'time from "at 8".'}]}}])
+        self.send("Oatmeal with walnuts and blueberries at 8")
+        review = self.screen("review")
+        card = self.card(review, "Oatmeal with walnuts and blueberries")
+        self.text(card, "Today, 8:00 AM", 'Why: time from "at 8".')
+        expect(card.locator(".chip:visible")).to_have_count(0)
+        self.gone(card, "On track for your goals.")
+        self.press(review, "Save 1 change")
+        expect(review.get_by_role("heading", name="Saved 1 change")).to_be_visible()
+        saved = self.entries(title="Oatmeal with walnuts and blueberries")
+        self.assertEqual(len(saved), 1)
+        self.assertEqual((saved[0]["goals"], saved[0]["line"], saved[0]["ai"]), ([], "", {"proposed": True, "edited": False}))
+        self.press(review, "Back to Today")
+        today = self.screen("today")
+        self.see(today, "Oatmeal with walnuts and blueberries")
+        self.gone(today, "This week, your goals")
 
 
 if __name__ == "__main__":
