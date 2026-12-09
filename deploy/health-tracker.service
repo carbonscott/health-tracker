@@ -1,0 +1,26 @@
+[Unit]
+Description=Health tracker (a private 90-day plan log, with Claude proposing entries)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=exedev
+WorkingDirectory=/home/exedev/projects/health-tracker
+# The checkout's own environment (.venv) has the Claude Agent SDK and Pillow; see README.md.
+ExecStart=/home/exedev/projects/health-tracker/.venv/bin/python /home/exedev/projects/health-tracker/server.py
+Environment=HOST=127.0.0.1
+Environment=PORT=8430
+Environment=HEALTH_DATA_DIR=/home/exedev/projects/health-tracker/data
+Environment=PYTHONUNBUFFERED=1
+Environment=HOME=/home/exedev
+# Claude Code is installed in ~/.local/bin and uses the sign-in that `claude auth login` stored
+# in Claude Code's own store. No token or key is ever written in this file.
+Environment=PATH=/home/exedev/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Optional: to use an API key instead of the sign-in, put it in this file (chmod 600), not here.
+EnvironmentFile=-/home/exedev/.config/health-tracker/env
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
