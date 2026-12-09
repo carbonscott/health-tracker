@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Health tracker</title>
+<meta name="theme-color" content="#0B5D6B">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Health">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+<!-- ===================== 1 Today ===================== -->
+<main data-screen="today" class="screen wide" hidden>
+
+<header class="today-head">
+<div class="col g4">
+<h1 class="h1" id="t-date">Today</h1>
+<p class="sub" id="t-plan"></p>
+</div>
+<button class="b icon-btn" id="t-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></button>
+</header>
+
+<section id="settings" class="card" aria-labelledby="set-h" hidden>
+<h2 id="set-h" class="h2">Settings</h2>
+<div class="field">
+<label for="set-start" class="label">Plan start date</label>
+<div class="wrap">
+<input id="set-start" class="input" type="date" style="flex: 1 1 160px">
+<button class="b btn primary" id="set-save" type="button">Save</button>
+</div>
+<p class="err" id="set-err" role="alert"></p>
+</div>
+<p class="p">Your log, every entry: <a href="/api/export.csv" download>CSV</a> or <a href="/api/export.json" download>JSON</a>.</p>
+<div class="wrap">
+<a class="b btn s secondary" href="#reminders">Edit reminders</a>
+<a class="b btn s secondary" href="#manual">Log by hand</a>
+</div>
+</section>
+
+<!-- Board 7: First run -->
+<section data-state="first-run" class="card" aria-labelledby="fr-q" hidden>
+<p class="kicker" id="fr-step">First run, question 1 of 6</p>
+<div id="fr-body" class="col g10"></div>
+<fieldset id="fr-drinks" hidden>
+<legend id="fr-q" class="h2" style="margin-bottom: 4px">What do you drink on a typical day?</legend>
+<p class="sub" style="margin: 0 0 10px">Pick all that apply. Drinks are the first thing your plan looks at.</p>
+<div class="wrap" id="fr-drink-list"></div>
+</fieldset>
+<div class="wrap" style="padding-top: 4px">
+<button class="b btn primary" id="fr-next" type="button" style="flex: 2 1 120px">Next</button>
+<button class="b btn secondary" id="fr-skip" type="button" style="flex: 1 1 120px">Skip for now</button>
+</div>
+<p class="err" id="fr-err" role="alert"></p>
+</section>
+
+<nav aria-label="Log something" class="log-nav" id="t-nav">
+<a class="b big primary" href="#tell"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg>Type or dictate</a>
+<label class="b big secondary" for="photo-in"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</label>
+</nav>
+
+<div class="cols">
+<div class="left">
+
+<section id="t-reminder" class="card" aria-labelledby="next-h" style="gap: 12px" hidden>
+<div class="col g4">
+<div class="rem-top">
+<p class="kicker" id="rem-kicker">Reminder, from your plan</p>
+<a href="#reminders">Edit reminders</a>
+</div>
+<h2 id="next-h" class="h2">After-dinner walk</h2>
+<p class="sub" id="rem-text">10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.</p>
+</div>
+<div class="wrap rem-actions" id="rem-actions">
+<button class="b btn primary" id="rem-do" type="button">Done, 12 min</button>
+<button class="b btn secondary" id="rem-skip" type="button">Skip tonight</button>
+</div>
+<div class="status on" role="status" id="rem-done" hidden>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+<span class="grow" id="rem-done-text">Logged.</span>
+<button class="b" type="button" id="rem-undo-done">Undo</button>
+</div>
+<div class="status plain" role="status" id="rem-skipped" hidden>
+<span class="grow" id="rem-skipped-text">Skipped tonight. Tomorrow's walk shows up after dinner.</span>
+<button class="b" type="button" id="rem-undo-skip">Undo</button>
+</div>
+<p class="err" id="rem-err" role="alert" hidden></p>
+</section>
+
+<section class="card" aria-labelledby="wk-h" style="gap: 6px">
+<h2 id="wk-h" class="h2" style="margin-bottom: 4px">This week against the plan</h2>
+<div class="grid-row grid-head" aria-hidden="true" id="wk-head"><span></span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+<div id="wk-rows" role="list"></div>
+<div class="legend">
+<span><i style="background: #0B5D6B"></i>On plan</span>
+<span><i style="background: #F2B866; border: 2px solid #8A4B0A"></i>Off plan</span>
+<span><i style="border: 2px solid #14211C"></i>Due today</span>
+<span><i style="border: 2px dashed #7F8B85"></i>Planned</span>
+</div>
+</section>
+
+<section class="card" aria-labelledby="wt-h" style="gap: 12px">
+<div class="row" style="gap: 12px">
+<div class="grow col g2">
+<p id="wt-h" class="kicker">Weight, this morning</p>
+<p class="big-num" id="wt-value">No weight yet</p>
+<p class="sub" id="wt-delta"></p>
+</div>
+<svg id="wt-spark" role="img" aria-label="Weight over the last days" viewBox="0 0 72 40" width="72" height="40" fill="none" stroke="#0B5D6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><polyline id="wt-line" points=""/><circle id="wt-dot" cx="64" cy="20" r="3" fill="#0B5D6B"/></svg>
+</div>
+<button class="b btn s secondary" id="wt-open" type="button" style="align-self: flex-start">Change today's weight</button>
+<div class="col g6" id="wt-form" hidden>
+<label for="wt-in" class="label">Weight in pounds</label>
+<div class="wrap">
+<input id="wt-in" class="input" type="number" step="0.1" min="80" max="500" inputmode="decimal" aria-describedby="wt-err" style="flex: 1 1 120px; min-width: 0">
+<button class="b btn primary" id="wt-save" type="button" style="padding: 0 18px">Save</button>
+<button class="b btn secondary" id="wt-cancel" type="button">Cancel</button>
+</div>
+<p id="wt-err" class="err" role="alert"></p>
+</div>
+</section>
+
+</div>
+
+<section class="card log" aria-labelledby="tl-h">
+<div class="log-head">
+<h2 id="tl-h" class="h2">Today's log</h2>
+<p class="sub" id="t-summary"></p>
+</div>
+<!-- Board 7: Empty day -->
+<div data-state="empty-day" class="empty" hidden>
+<h3 class="h2" id="empty-h">Nothing logged yet today</h3>
+<p class="sub" id="empty-text">Start with breakfast: type it, dictate it or snap it.</p>
+<div class="two">
+<a class="b btn primary" href="#tell">Type or dictate</a>
+<label class="b btn secondary" for="photo-in">Photo</label>
+</div>
+</div>
+<ol id="t-log"></ol>
+<p class="err" id="t-err" role="alert" hidden></p>
+<div style="padding: 8px 0 12px; border-top: 1px solid #D9DED8">
+<a href="#manual" class="link">Log by hand</a>
+</div>
+</section>
+
+</div>
+
+<a class="b ask-link" href="#ask">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 5h16v11H10l-6 4z"/></svg>
+<span class="grow col"><span style="font-size: 16px; line-height: 22px; font-weight: 600">Ask about your log</span><span class="sub">How am I doing this week?</span></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"/></svg>
+</a>
+
+<p class="fine">General information, not medical advice. Chest pain, unusual breathlessness or dizziness during exercise: stop and call your doctor.</p>
+
+</main>
+
+<input type="file" id="photo-in" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+
+<!-- ===================== 2 Tell Claude ===================== -->
+<main data-screen="tell" class="screen" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s">Tell Claude</h1>
+</header>
+
+<p class="sub" id="tell-intro">Write what you ate, drank or did. One sentence can hold several things, and can correct something already logged.</p>
+
+<div class="row card" id="tell-photo" style="flex-direction: row; gap: 12px; padding: 10px" hidden>
+<img id="tell-photo-img" alt="Your photo" style="width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none">
+<p class="p grow">Your words go to Claude with this photo. It is still not written to disk.</p>
+<button class="b btn s secondary" id="tell-photo-drop" type="button">Remove</button>
+</div>
+
+<div class="col g6">
+<label for="words" class="label">Your words</label>
+<textarea id="words" class="input" rows="7" aria-describedby="words-hint" placeholder="Salmon and half a bowl of rice for lunch, then a 20 minute walk"></textarea>
+<div class="row" style="justify-content: space-between; gap: 12px">
+<p id="words-hint" class="small row" style="gap: 8px"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>To talk instead, tap the mic key on your phone's keyboard.</span></p>
+<button class="b btn s secondary" id="words-clear" type="button">Clear</button>
+</div>
+</div>
+
+<div class="col g8" id="tell-examples">
+<p class="kicker">Or start from an example</p>
+<div class="wrap">
+<button class="b chipbtn" type="button" data-example="Chicken and broccoli stir-fry with half a bowl of brown rice, finished around 7.">Stir-fry and half a bowl of brown rice at 7</button>
+<button class="b chipbtn" type="button" data-example="I weighed 187.4 this morning.">I weighed 187.4 this morning</button>
+</div>
+</div>
+
+<div id="tell-state"></div>
+
+<div class="col g8" style="margin-top: auto">
+<button class="b btn l primary" id="tell-send" type="button">Send to Claude</button>
+<p role="status" class="fine" id="tell-foot" style="text-align: center">Nothing is saved until you tap Save on the next screen.</p>
+</div>
+</main>
+
+<!-- ===================== 3 Review ===================== -->
+<main data-screen="review" class="screen foot" hidden>
+<header class="row">
+<a class="b back" href="#tell"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Edit words</a>
+<h1 class="h1s">Review</h1>
+</header>
+
+<section aria-label="What you wrote" class="quote">
+<p class="kicker dark" id="rv-when">You wrote</p>
+<p class="text" id="rv-text"></p>
+</section>
+
+<div id="rv-state"></div>
+
+<div class="col g12" id="rv-list" hidden>
+<p class="sub" id="rv-found">Claude found nothing. Nothing is saved yet.</p>
+<div class="col g12" id="rv-cards"></div>
+<a href="#tell" class="link">Add a detail and ask again</a>
+</div>
+
+<section role="status" class="card" id="rv-saved" style="padding: 20px 16px; gap: 12px" hidden>
+<div class="row" style="gap: 10px">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: #0B5D6B; color: #FFFFFF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<h2 class="h2" id="rv-saved-h">Saved</h2>
+</div>
+<p class="sub">Your week is updated. Each entry is marked as proposed by Claude, and whether you edited it first.</p>
+<div class="wrap">
+<a class="b btn primary" href="#today" style="flex: 1 1 160px">Back to Today</a>
+<button class="b btn secondary" id="rv-undo" type="button" style="flex: 1 1 100px">Undo</button>
+</div>
+<p class="err" id="rv-undo-err" role="alert" hidden></p>
+</section>
+
+<div class="bar" id="rv-bar" hidden>
+<a class="b btn l secondary" href="#today">Cancel</a>
+<button class="b btn l primary" id="rv-save" type="button">Nothing to save</button>
+</div>
+<p class="err" id="rv-err" role="alert" hidden></p>
+</main>
+
+<!-- ===================== 4 and 5 From a photo ===================== -->
+<main data-screen="photo" class="screen foot" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s">From a photo</h1>
+</header>
+
+<figure class="col g8" style="margin: 0">
+<img id="ph-img" class="photo-img" alt="Your photo" hidden>
+<span id="ph-none" class="photo-ph" aria-hidden="true"></span>
+<figcaption class="fine" id="ph-caption">Read once, then discarded: the photo is never written to disk.</figcaption>
+</figure>
+
+<p class="quote reading" id="ph-words" hidden></p>
+
+<section aria-label="Claude's reading" class="quote" id="ph-reading" hidden>
+<p class="reading" id="ph-reading-text"></p>
+<p class="small" id="ph-reading-meta">Claude</p>
+</section>
+
+<div id="ph-state"></div>
+
+<div class="col g12" id="ph-list" hidden>
+<div class="col g12" id="ph-cards"></div>
+<a href="#tell" class="link" id="ph-more">Add a detail and ask again</a>
+</div>
+
+<section role="status" class="card" id="ph-saved" style="padding: 20px 16px; gap: 12px" hidden>
+<div class="row" style="gap: 10px">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: #0B5D6B; color: #FFFFFF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<h2 class="h2" id="ph-saved-h">Saved 1 entry</h2>
+</div>
+<p class="sub" id="ph-saved-note">The photo itself was not kept.</p>
+<div class="wrap">
+<a class="b btn primary" href="#today" style="flex: 1 1 160px">Back to Today</a>
+<button class="b btn secondary" id="ph-undo" type="button" style="flex: 1 1 100px">Undo</button>
+</div>
+<p class="err" id="ph-undo-err" role="alert" hidden></p>
+</section>
+
+<div class="bar" id="ph-bar" hidden>
+<a class="b btn l secondary" href="#today">Cancel</a>
+<button class="b btn l primary" id="ph-save" type="button">Save</button>
+</div>
+<p class="err" id="ph-err" role="alert" hidden></p>
+</main>
+
+<!-- ===================== 6 Ask about your log ===================== -->
+<main data-screen="ask" class="screen mid" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s">Ask about your log</h1>
+</header>
+
+<section aria-labelledby="start-h" class="col g8 starters">
+<h2 id="start-h" class="kicker">Common questions</h2>
+<button class="b btn s secondary" type="button" data-ask="How am I doing this week?" style="justify-content: flex-start">How am I doing this week?</button>
+<button class="b btn s secondary" type="button" data-ask="What should I change first?" style="justify-content: flex-start">What should I change first?</button>
+<button class="b btn s secondary" type="button" data-ask="Summary for my doctor" style="justify-content: flex-start">Summary for my doctor</button>
+</section>
+
+<ol aria-label="Conversation with Claude" class="thread" id="ask-thread"></ol>
+
+<section aria-labelledby="more-h" class="col g8">
+<h2 id="more-h" class="kicker">Follow up</h2>
+<div class="wrap">
+<button class="b chipbtn" type="button" data-ask="Why does the dinner walk matter?">Why does the dinner walk matter?</button>
+<button class="b chipbtn" type="button" data-ask="And compared with last week?">And compared with last week?</button>
+</div>
+<label for="own" class="label" style="margin-top: 4px">Or ask in your own words</label>
+<form class="row" id="ask-form" style="gap: 8px">
+<input id="own" class="input grow" type="text" placeholder="Did I eat fish last week?" autocomplete="off">
+<button class="b btn primary" id="ask-own" type="submit" style="padding: 0 18px">Ask</button>
+</form>
+</section>
+
+<p class="fine">Claude answers from your own log and keeps your last 6 questions as context, so follow-ups work. General information, not medical advice: your doctor makes the medical decisions.</p>
+</main>
+
+<!-- ===================== 8 Reminders ===================== -->
+<main data-screen="reminders" class="screen mid" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s">Reminders</h1>
+</header>
+
+<p class="sub">A reminder shows at the top of Today when it is due. The first set comes from your plan. Switch any of them off, and add your own below.</p>
+
+<section aria-labelledby="plan-h" class="card list-card">
+<h2 id="plan-h" class="h2">From your plan</h2>
+<ul class="rlist" id="rm-plan"></ul>
+<p class="list-foot">Minutes and rounds follow your plan week: these step up to the full schedule in week 3.</p>
+</section>
+
+<section aria-labelledby="own-h" class="card list-card">
+<h2 id="own-h" class="h2">Your own</h2>
+<p class="sub" id="rm-none" style="padding: 10px 0; border-top: 1px solid #ECEFEA" hidden>None yet. Add one with the form below.</p>
+<ul class="rlist" id="rm-own"></ul>
+</section>
+
+<form aria-labelledby="add-h" class="card" id="rm-form" style="gap: 12px">
+<h2 id="add-h" class="h2">Add a reminder</h2>
+<div class="field">
+<label for="what" class="label">Remind me to</label>
+<input id="what" class="input" type="text" maxlength="200" placeholder="Fill the water bottle before work" autocomplete="off" style="width: 100%">
+</div>
+<div class="field">
+<label for="at" class="label">Time</label>
+<input id="at" class="input" type="time" value="08:00" style="width: 160px">
+</div>
+<fieldset>
+<legend>Days</legend>
+<div class="wrap">
+<label class="r"><input type="radio" name="days" value="every" checked><span>Every day</span></label>
+<label class="r"><input type="radio" name="days" value="weekdays"><span>Weekdays</span></label>
+<label class="r"><input type="radio" name="days" value="weekends"><span>Weekends</span></label>
+</div>
+</fieldset>
+<button class="b btn primary" id="rm-add" type="submit">Add reminder</button>
+<p role="status" class="sub" id="rm-note" style="min-height: 20px"></p>
+</form>
+</main>
+
+<!-- ===================== Log by hand (and edit an entry) ===================== -->
+<main data-screen="manual" class="screen" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s" id="mn-h">Log by hand</h1>
+</header>
+<p class="sub" id="mn-intro">Entries you add by hand save even when Claude is not available.</p>
+<form class="card form-grid" id="mn-form" novalidate>
+<fieldset id="mn-kind-set">
+<legend>What is it?</legend>
+<div class="wrap">
+<label class="r"><input type="radio" name="mn-kind" value="meal" checked><span>Meal</span></label>
+<label class="r"><input type="radio" name="mn-kind" value="drink"><span>Drink</span></label>
+<label class="r"><input type="radio" name="mn-kind" value="exercise"><span>Exercise</span></label>
+<label class="r"><input type="radio" name="mn-kind" value="weight"><span>Weight</span></label>
+</div>
+</fieldset>
+<div class="field" id="mn-title-f">
+<label for="mn-title" class="label">What it was</label>
+<input id="mn-title" class="input" type="text" maxlength="200" autocomplete="off">
+</div>
+<div class="field">
+<label for="mn-at" class="label">When</label>
+<input id="mn-at" class="input" type="datetime-local" style="max-width: 260px">
+</div>
+<div class="col g10" id="mn-food">
+<fieldset>
+<legend>Added sugar</legend>
+<div class="wrap" id="mn-sugar"></div>
+</fieldset>
+<fieldset>
+<legend>Refined carbs</legend>
+<div class="wrap" id="mn-carbs"></div>
+</fieldset>
+<fieldset>
+<legend>Also</legend>
+<div class="wrap" id="mn-other"></div>
+</fieldset>
+</div>
+<div class="col g10" id="mn-move" hidden>
+<fieldset>
+<legend>Counts as</legend>
+<div class="wrap" id="mn-counts"></div>
+</fieldset>
+<fieldset>
+<legend>How long?</legend>
+<div class="wrap">
+<label class="r"><input type="radio" name="mn-dur" value="minutes" checked><span>Minutes</span></label>
+<label class="r"><input type="radio" name="mn-dur" value="running"><span>Still going</span></label>
+<label class="r"><input type="radio" name="mn-dur" value="none"><span>No duration</span></label>
+</div>
+</fieldset>
+<div class="field" id="mn-min-f">
+<label for="mn-min" class="label">How many minutes?</label>
+<input id="mn-min" class="input" type="number" min="1" max="300" step="1" inputmode="numeric" style="width: 120px">
+</div>
+</div>
+<div class="field" id="mn-weight" hidden>
+<label for="mn-lb" class="label">Weight in pounds</label>
+<input id="mn-lb" class="input" type="number" min="80" max="500" step="0.1" inputmode="decimal" style="width: 160px">
+</div>
+<div class="field" id="mn-line-f">
+<label for="mn-line" class="label">Note (optional)</label>
+<input id="mn-line" class="input" type="text" maxlength="300" autocomplete="off">
+</div>
+<p class="err" id="mn-err" role="alert"></p>
+<div class="wrap">
+<button class="b btn primary" id="mn-save" type="submit" style="flex: 2 1 140px">Save</button>
+<button class="b btn secondary" id="mn-delete" type="button" style="flex: 1 1 100px" hidden>Delete</button>
+</div>
+</form>
+</main>
+
+<!-- ===================== 7 Empty, loading and error states =====================
+     Each card is the message as it appears in place on its screen; the script moves
+     the one that applies into the screen that needs it. -->
+<div id="state-cards" hidden>
+
+<section data-state="loading" class="card" aria-live="polite">
+<div class="row" style="gap: 10px" role="status">
+<span class="sp" aria-hidden="true"></span>
+<h2 class="h3 js-title">Claude is reading your photo</h2>
+</div>
+<p class="sub js-slow" hidden>Taking longer than usual. It stops by itself at 45 seconds.</p>
+<div class="col g12 js-skeletons">
+<div class="sk" aria-hidden="true" style="height: 72px; border-radius: 10px"></div>
+</div>
+<button class="b btn secondary js-cancel" type="button">Cancel</button>
+</section>
+
+<section data-state="nothing-to-log" class="card" aria-labelledby="st4">
+<div class="state-title watch">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st4" class="h3">I found nothing to log in that</h2>
+</div>
+<p class="sub js-text">Tell me what you ate, drank or did, such as "oatmeal with walnuts at 8".</p>
+<a class="b btn primary" href="#tell">Edit words</a>
+</section>
+
+<section data-state="usage-limit" class="card" aria-labelledby="st5">
+<div class="state-title bad">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st5" class="h3">Claude's usage limit is reached</h2>
+</div>
+<p class="sub"><span class="js-text">It resets by itself.</span> Until then, entries you add by hand still save, and your words stay in the box.</p>
+<a class="b btn secondary" href="#manual">Log by hand</a>
+</section>
+
+<section data-state="photo-unreadable" class="card" aria-labelledby="st6">
+<div class="state-title watch">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st6" class="h3">I can't tell what this photo shows</h2>
+</div>
+<p class="sub"><span class="js-text">I could not make it out, so I proposed nothing.</span> Retake it, or add a few words such as "beef noodle soup, large bowl".</p>
+<div class="wrap">
+<label class="b btn primary" for="photo-in" style="flex: 1 1 120px">Retake</label>
+<a class="b btn secondary" href="#tell" style="flex: 1 1 120px">Add words</a>
+</div>
+</section>
+
+<section data-state="signed-out" class="card" aria-labelledby="st7">
+<div class="state-title bad">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st7" class="h3">Claude is signed out on the server</h2>
+</div>
+<p class="sub">Tell Claude, Photo and Ask are paused. Entries you add by hand still save. To fix it, run this on the VM:</p>
+<code class="code">claude auth login</code>
+<a class="b btn secondary" href="#manual">Log by hand</a>
+</section>
+
+<section data-state="offline" class="card" aria-labelledby="st8">
+<div class="state-title bad">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st8" class="h3">No connection, nothing was sent</h2>
+</div>
+<p class="sub js-text">Your words are still in the box. Send stays off until the phone is back online.</p>
+</section>
+
+<section data-state="claude-error" class="card" aria-labelledby="st9">
+<div class="state-title bad">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st9" class="h3 js-title">Claude did not answer</h2>
+</div>
+<p class="sub"><span class="js-text">Something went wrong on the way.</span> Entries you add by hand still save, and your words stay in the box.</p>
+<div class="wrap">
+<button class="b btn primary js-retry" type="button" style="flex: 1 1 120px">Try again</button>
+<a class="b btn secondary" href="#manual" style="flex: 1 1 120px">Log by hand</a>
+</div>
+</section>
+
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
