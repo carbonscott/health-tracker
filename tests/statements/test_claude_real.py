@@ -11,7 +11,7 @@ from st import ROOT, RealPathServer, acc
 
 NOW = "2026-12-09T15:12"
 MEAL = {"kind": "meal", "at": "2026-12-09T07:35", "title": "Two eggs, whole-grain toast, black coffee",
-        "tags": ["added_sugar:none", "whole_grain"], "line": "On plan."}
+        "line": "None of your goals covers this meal, so nothing is counted."}
 
 
 class RealPathTest(unittest.TestCase):
@@ -19,11 +19,10 @@ class RealPathTest(unittest.TestCase):
         self.srv = RealPathServer()
         self.addCleanup(self.srv.close)
         self.srv.start()
-        self.srv.start_plan("2026-12-07")
+        self.brisk = self.srv.goal("brisk", now="2026-12-07T06:00")
         self.walk = self.srv.create({"kind": "exercise", "at": "2026-12-08T18:20", "title": "Brisk walk, 15 min",
-                                     "counts_as": "aerobic", "minutes": 15})
-        self.srv.create({"kind": "meal", "at": "2026-12-09T12:25", "title": "Zebra quinoa bowl with walnuts",
-                         "tags": ["added_sugar:none", "whole_grain"]})
+                                     "minutes": 15, "goals": [acc.link(self.brisk, 15)]})
+        self.srv.create({"kind": "meal", "at": "2026-12-09T12:25", "title": "Zebra quinoa bowl with walnuts"})
 
     def propose(self, body=None, **script):
         self.srv.script(script or {"structured": {"reading": "Breakfast.", "proposals": [{"op": "create", "entry": MEAL, "why": "said so"}]}})
@@ -67,8 +66,9 @@ class RealPathTest(unittest.TestCase):
             self.assertFalse(cwd == os.path.realpath(place) or cwd.startswith(os.path.realpath(place) + os.sep),
                              "Claude Code must not run inside %s" % name)
         self.assertFalse(os.path.exists(run["cwd"]), "the folder is removed after the run")
-        self.assertIn("fatty fish", (run["system_prompt"] or "").lower(), "Claude is told the plan")
-        self.assertIn("added_sugar:high", run["system_prompt"] + run["text"], "Claude is told the tag set")
+        self.assertIn("Brisk walks, cycling, swimming. Not easy strolls.", run["system_prompt"] + run["text"],
+                      "Claude is told the user's goals, with their words for what counts")
+        self.assertNotIn("added_sugar", run["system_prompt"] + run["text"], "v2's tag set is gone")
         self.assertIn("two eggs, whole-grain toast and black coffee", run["text"], "Claude is given the user's words")
         self.assertIn("Brisk walk, 15 min", run["text"], "Claude is given the last 48 hours of the log")
         self.assertEqual(run["images"], [])
@@ -77,7 +77,7 @@ class RealPathTest(unittest.TestCase):
         big = acc.png_bytes(1600, 1200)
         r = self.propose({"photo": acc.b64(big), "photo_time": "2026-12-09T12:25", "text": ""},
                          structured={"reading": "Lunch.", "proposals": [{"op": "create", "why": "seen", "entry": {
-                             "kind": "meal", "title": "Lunch tray", "tags": ["whole_grain"], "line": "On plan."}}]})
+                             "kind": "meal", "title": "Lunch tray", "line": "None of your goals covers this meal."}}]})
         self.assertEqual(r.status, 200, r.text[:300])
         self.assertEqual(r.json()["proposals"][0]["entry"]["at"], "2026-12-09T12:25")
         run = self.last_run()
@@ -135,7 +135,7 @@ class RealPathTest(unittest.TestCase):
             r = self.srv.post("/api/ask", {"question": "How am I doing?", "history": [], "now": NOW})
             self.assertEqual((r.status, r.error_code()), (status, code), "a question with Claude Code failing as %r" % (script,))
         self.assertIn("claude auth login", self.propose(**cases[0][0]).error_message())
-        self.srv.create({"kind": "drink", "at": "2026-12-09T16:00", "title": "Water", "tags": ["added_sugar:none"]})
+        self.srv.create({"kind": "drink", "at": "2026-12-09T16:00", "title": "Water"})
         self.assertEqual(len(self.srv.entries()), 3, "entries added by hand still save, and no failed run stored anything")
 
 
