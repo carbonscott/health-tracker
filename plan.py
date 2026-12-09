@@ -125,3 +125,6 @@ def reminder_title(key, plan_week):
         if k == key:
             return later if (plan_week or 0) >= 3 else early
     return None
+
+
+get_plan = plan_info      # the name the claude crew calls
