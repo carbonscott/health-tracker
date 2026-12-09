@@ -216,3 +216,31 @@ a.ask-link:hover { color: #14211C; }
 @media (min-width: 720px) {
   .screen { padding-top: 20px; }
 }
+
+/* v3: What you track (board 1) and Your goals (board 2) */
+.track { padding: 16px 16px 12px; gap: 0; flex: 1 1 340px; min-width: 0; }
+.track-row { display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: 1px solid #ECEFEA; }
+.track-row .t { font-size: 15px; line-height: 21px; font-weight: 600; }
+.track-row .w { font-size: 13px; line-height: 18px; color: #4A5852; }
+.track-foot { margin: 0; padding-top: 10px; border-top: 1px solid #ECEFEA; text-wrap: pretty; }
+.panel-btn { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box; border: 1px solid #7F8B85; border-radius: 12px; background: #FFFFFF; color: #14211C; text-align: left; }
+.panel-btn[aria-expanded="true"] { background: #DDEDEE; }
+.panel-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.panel-btn .t { font-size: 16px; line-height: 22px; font-weight: 600; }
+.panel-btn .w { font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty; }
+.chev { flex: none; transition: transform .12s ease; }
+.glist li { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+.glist .n { font-size: 16px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.glist .rule { font-size: 14px; line-height: 20px; color: #4A5852; }
+.glist .cnt { font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty; overflow-wrap: anywhere; }
+.glist .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ck { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid #7F8B85; border-radius: 12px; background: #FFFFFF; cursor: pointer; }
+.ck:hover { background: #F7F8F6; }
+.ck input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: #0B5D6B; cursor: pointer; }
+.ck .n { font-size: 15px; line-height: 21px; font-weight: 600; }
+.ck .rule, .ck .from { font-size: 14px; line-height: 20px; color: #4A5852; }
+.ck .from { font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.btn.add { min-width: 72px; border: 1px solid #0B5D6B; background: #FFFFFF; color: #0B5D6B; }
+.link-row { display: flex; align-items: center; gap: 8px; }
+.link-row .input { width: 96px; }
+.rem-top a { flex: none; white-space: nowrap; }
