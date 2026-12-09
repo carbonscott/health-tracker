@@ -777,21 +777,16 @@
   }
 
   function undoSaved(saved, items) {
-    // Take back what Save did: delete what it created, put corrections back as they were.
-    // Every request starts at once, in the tap itself: they touch different entries.
+    // Take back what Save did, in one request that is all or nothing: delete what it created,
+    // and put each corrected entry back exactly as it was (its ai mark and source included).
     var kept = items.filter(function (it) { return !it.removed; });
-    return Promise.all(saved.map(function (e, i) {
+    var del = [], restore = [];
+    saved.forEach(function (e, i) {
       var it = kept[i];
-      if (it && it.op === 'update' && it.p.before) {
-        var b = it.p.before, back = {};
-        ['title', 'at', 'line', 'tags', 'counts_as', 'minutes', 'running', 'pounds'].forEach(function (k) { if (k in b && b[k] !== undefined) back[k] = b[k]; });
-        if (b.kind !== 'exercise') { delete back.counts_as; delete back.minutes; delete back.running; }
-        if (b.kind !== 'weight') delete back.pounds;
-        if (b.kind !== 'meal' && b.kind !== 'drink') delete back.tags;
-        return api('PATCH', '/api/entries/' + e.id, back);
-      }
-      return api('DELETE', '/api/entries/' + e.id);
-    }));
+      if (it && it.op === 'update' && it.p.before) restore.push(it.p.before);
+      else del.push(e.id);
+    });
+    return api('POST', '/api/entries/restore', { 'delete': del, restore: restore });
   }
 
   function refreshWeek() {
@@ -1156,12 +1151,12 @@
   }
 
   function renderAsk() {
-    clearState($('ask-thread'));       // the shared state cards go back before the thread is redrawn
+    clearState($('ask-thread'));     // put the shared state cards back before the old thread goes
     var ol = clear($('ask-thread')), last = ASK.thread[ASK.thread.length - 1];
     Array.prototype.forEach.call(document.querySelectorAll('[data-ask]'), function (b) { b.disabled = ASK.busy; });
     $('ask-own').disabled = ASK.busy || $('own').value.trim() === '';
     ASK.thread.forEach(function (t) {
-      var li = h('div', { role: 'listitem', 'data-ask-id': String(t.id) }, [
+      var li = h('div', { class: 'turn', role: 'listitem', 'data-ask-id': String(t.id) }, [
         h('div', { class: 'asked' }, [h('p', { class: 'kicker dark', text: 'You asked' }), h('p', { class: 'q', text: t.q })])
       ]);
       if (t.status === 'loading') {
@@ -1188,7 +1183,7 @@
       ol.appendChild(li);
     });
     if (navigator.onLine === false && !ASK.busy && !(last && last.status === 'error')) {
-      var off = h('div', { role: 'listitem' });
+      var off = h('div', { class: 'turn', role: 'listitem' });
       ol.appendChild(off);
       putState(off, 'offline', { text: 'Ask stays off until the phone is back online.' });
     }
@@ -1209,14 +1204,11 @@
 
   // Claude's answer is short Markdown: a first line, then sections, lists and paragraphs.
   function inline(text, el) {
-    // **bold**, __bold__, *italic*, _italic_ and `code`
-    var re = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*?)\*|(^|[^A-Za-z0-9])_([^_\s][^_]*?)_(?![A-Za-z0-9])|`([^`]+)`/g, last = 0, m;
+    // **bold**, `code`, *italic* and _italic_ (not inside snake_case words)
+    var re = /\*\*([^*]+)\*\*|`([^`]+)`|\*(?![\s*])([^*]+?)\*|\b_(?![\s_])([^_]+?)_\b/g, last = 0, m;
     while ((m = re.exec(text))) {
-      var before = text.slice(last, m.index) + (m[4] || '');
-      if (before) el.appendChild(document.createTextNode(before));
-      if (m[1] || m[2]) el.appendChild(h('strong', { text: m[1] || m[2] }));
-      else if (m[3] || m[5]) el.appendChild(h('em', { text: m[3] || m[5] }));
-      else el.appendChild(h('code', { text: m[6] }));
+      if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+      el.appendChild(m[1] ? h('strong', { text: m[1] }) : m[2] ? h('code', { text: m[2] }) : h('em', { text: m[3] || m[4] }));
       last = re.lastIndex;
     }
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
