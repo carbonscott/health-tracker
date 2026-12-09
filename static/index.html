@@ -23,43 +23,12 @@
 <header class="today-head">
 <div class="col g4">
 <h1 class="h1" id="t-date">Today</h1>
-<p class="sub" id="t-plan"></p>
+<p class="sub" id="t-sub">Nothing logged yet.</p>
 </div>
-<button class="b icon-btn" id="t-settings" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></button>
+<a class="b icon-btn" id="t-goals" href="#goals" aria-label="Your goals"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></a>
 </header>
 
-<section id="settings" class="card" aria-labelledby="set-h" hidden>
-<h2 id="set-h" class="h2">Settings</h2>
-<div class="field">
-<label for="set-start" class="label">Plan start date</label>
-<div class="wrap">
-<input id="set-start" class="input" type="date" style="flex: 1 1 160px">
-<button class="b btn primary" id="set-save" type="button">Save</button>
-</div>
-<p class="err" id="set-err" role="alert"></p>
-</div>
-<p class="p">Your log, every entry: <a href="/api/export.csv" download>CSV</a> or <a href="/api/export.json" download>JSON</a>.</p>
-<div class="wrap">
-<a class="b btn s secondary" href="#reminders">Edit reminders</a>
-<a class="b btn s secondary" href="#manual">Log by hand</a>
-</div>
-</section>
 
-<!-- Board 7: First run -->
-<section data-state="first-run" class="card" aria-labelledby="fr-q" hidden>
-<p class="kicker" id="fr-step">First run, question 1 of 6</p>
-<div id="fr-body" class="col g10"></div>
-<fieldset id="fr-drinks" hidden>
-<legend id="fr-q" class="h2" style="margin-bottom: 4px">What do you drink on a typical day?</legend>
-<p class="sub" style="margin: 0 0 10px">Pick all that apply. Drinks are the first thing your plan looks at.</p>
-<div class="wrap" id="fr-drink-list"></div>
-</fieldset>
-<div class="wrap" style="padding-top: 4px">
-<button class="b btn primary" id="fr-next" type="button" style="flex: 2 1 120px">Next</button>
-<button class="b btn secondary" id="fr-skip" type="button" style="flex: 1 1 120px">Skip for now</button>
-</div>
-<p class="err" id="fr-err" role="alert"></p>
-</section>
 
 <nav aria-label="Log something" class="log-nav" id="t-nav">
 <a class="b big primary" href="#tell"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg>Type or dictate</a>
@@ -67,19 +36,19 @@
 </nav>
 
 <div class="cols">
-<div class="left">
+<div class="left" id="t-left">
 
 <section id="t-reminder" class="card" aria-labelledby="next-h" style="gap: 12px" hidden>
 <div class="col g4">
 <div class="rem-top">
-<p class="kicker" id="rem-kicker">Reminder, from your plan</p>
+<p class="kicker" id="rem-kicker">Your reminder</p>
 <a href="#reminders">Edit reminders</a>
 </div>
-<h2 id="next-h" class="h2">After-dinner walk</h2>
-<p class="sub" id="rem-text">10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.</p>
+<h2 id="next-h" class="h2">Dinner walk</h2>
+<p class="sub" id="rem-text"></p>
 </div>
 <div class="wrap rem-actions" id="rem-actions">
-<button class="b btn primary" id="rem-do" type="button">Done, 12 min</button>
+<button class="b btn primary" id="rem-do" type="button">Done</button>
 <button class="b btn secondary" id="rem-skip" type="button">Skip tonight</button>
 </div>
 <div class="status on" role="status" id="rem-done" hidden>
@@ -88,25 +57,28 @@
 <button class="b" type="button" id="rem-undo-done">Undo</button>
 </div>
 <div class="status plain" role="status" id="rem-skipped" hidden>
-<span class="grow" id="rem-skipped-text">Skipped tonight. Tomorrow's walk shows up after dinner.</span>
+<span class="grow" id="rem-skipped-text">Skipped tonight.</span>
 <button class="b" type="button" id="rem-undo-skip">Undo</button>
 </div>
 <p class="err" id="rem-err" role="alert" hidden></p>
 </section>
 
-<section class="card" aria-labelledby="wk-h" style="gap: 6px">
-<h2 id="wk-h" class="h2" style="margin-bottom: 4px">This week against the plan</h2>
+<section class="card" id="t-week" aria-labelledby="wk-h" style="gap: 6px" hidden>
+<div class="rem-top" style="margin-bottom: 4px">
+<h2 id="wk-h" class="h2">This week, your goals</h2>
+<a href="#goals">Edit goals</a>
+</div>
 <div class="grid-row grid-head" aria-hidden="true" id="wk-head"><span></span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
 <div id="wk-rows" role="list"></div>
 <div class="legend">
-<span><i style="background: #0B5D6B"></i>On plan</span>
-<span><i style="background: #F2B866; border: 2px solid #8A4B0A"></i>Off plan</span>
+<span><i style="background: #0B5D6B"></i>On track</span>
+<span><i style="background: #F2B866; border: 2px solid #8A4B0A"></i>Over a limit</span>
 <span><i style="border: 2px solid #14211C"></i>Due today</span>
-<span><i style="border: 2px dashed #7F8B85"></i>Planned</span>
+<span><i style="border: 2px dashed #7F8B85"></i>Reminder set</span>
 </div>
 </section>
 
-<section class="card" aria-labelledby="wt-h" style="gap: 12px">
+<section class="card" id="t-weight" aria-labelledby="wt-h" style="gap: 12px" hidden>
 <div class="row" style="gap: 12px">
 <div class="grow col g2">
 <p id="wt-h" class="kicker">Weight, this morning</p>
@@ -137,17 +109,32 @@
 <!-- Board 7: Empty day -->
 <div data-state="empty-day" class="empty" hidden>
 <h3 class="h2" id="empty-h">Nothing logged yet today</h3>
-<p class="sub" id="empty-text">Start with breakfast: type it, dictate it or snap it.</p>
+<p class="sub" id="empty-text">Type it, dictate it or snap a photo. You check each entry before it saves.</p>
 <div class="two">
 <a class="b btn primary" href="#tell">Type or dictate</a>
 <label class="b btn secondary" for="photo-in">Photo</label>
 </div>
 </div>
+<p class="sub" id="t-log-empty" hidden>Empty. Type, dictate or photograph what you ate, drank or did. Claude turns it into entries, and you check each one before it saves.</p>
 <ol id="t-log"></ol>
 <p class="err" id="t-err" role="alert" hidden></p>
 <div style="padding: 8px 0 12px; border-top: 1px solid #D9DED8">
 <a href="#manual" class="link">Log by hand</a>
 </div>
+</section>
+
+<!-- Board 1: Today, first open -->
+<section data-state="first-open" class="card track" aria-labelledby="tr-h" hidden>
+<h2 id="tr-h" class="h2" style="margin-bottom: 8px">What you track</h2>
+<div class="track-row">
+<div class="grow col"><span class="t">Goals</span><span class="w" id="tr-goals">None yet</span></div>
+<a class="b btn s secondary" href="#goals" aria-label="Add a goal">Add</a>
+</div>
+<div class="track-row">
+<div class="grow col"><span class="t">Reminders</span><span class="w" id="tr-rems">None yet</span></div>
+<a class="b btn s secondary" href="#reminders" aria-label="Add a reminder">Add</a>
+</div>
+<p class="small track-foot">The log works without either. Add a goal when you want Claude to check entries against it, and your week shows here.</p>
 </section>
 
 </div>
@@ -159,10 +146,149 @@
 </a>
 
 <p class="fine">General information, not medical advice. Chest pain, unusual breathlessness or dizziness during exercise: stop and call your doctor.</p>
+<p class="fine">Your log, every entry: <a href="/api/export.csv" download>CSV</a> or <a href="/api/export.json" download>JSON</a>.</p>
 
 </main>
 
 <input type="file" id="photo-in" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+
+<!-- ===================== 2 Your goals ===================== -->
+<main data-screen="goals" class="screen mid" hidden>
+<header class="row">
+<a class="b back" href="#today"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 class="h1s">Your goals</h1>
+</header>
+
+<p class="sub" id="g-intro">Goals decide what Today shows for your week and what Claude checks your entries against. You start with none.</p>
+
+<section aria-labelledby="list-h" class="card list-card">
+<h2 id="list-h" class="h2">No goals yet</h2>
+<p class="sub" id="g-none" style="padding: 10px 0; border-top: 1px solid #ECEFEA">The log works without goals. Claude describes what you log and checks nothing until you add one.</p>
+<ol class="rlist glist" id="g-list"></ol>
+<p role="status" class="sub" id="g-note" hidden></p>
+<p class="err" id="g-list-err" role="alert" hidden></p>
+</section>
+
+<section aria-labelledby="gadd-h" class="col g8">
+<h2 id="gadd-h" class="h2">Add a goal</h2>
+
+<button class="b panel-btn" id="g-own-open" type="button" aria-expanded="false" aria-controls="g-own">
+<span class="grow col g2"><span class="t" id="g-own-title">Write your own</span><span class="w">Name it, set a weekly target, say what counts.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<form class="card col g12" id="g-own" novalidate hidden>
+<div class="field">
+<label for="g-name" class="label">Name</label>
+<input id="g-name" class="input" type="text" maxlength="60" placeholder="Brisk walking" autocomplete="off">
+</div>
+<fieldset>
+<legend>Kind</legend>
+<div class="wrap">
+<label class="r"><input type="radio" name="g-kind" value="more" checked><span>Do more</span></label>
+<label class="r"><input type="radio" name="g-kind" value="less"><span>Do less</span></label>
+<label class="r"><input type="radio" name="g-kind" value="number"><span>Log a number</span></label>
+</div>
+</fieldset>
+<div class="wrap" id="g-count-f">
+<div class="field" style="flex: 1 1 120px">
+<label for="g-target" class="label" id="g-target-l">At least, per week</label>
+<input id="g-target" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="150">
+</div>
+<div class="field" style="flex: 1 1 120px">
+<label for="g-unit" class="label">Unit</label>
+<input id="g-unit" class="input" type="text" maxlength="20" placeholder="min" autocomplete="off">
+</div>
+</div>
+<div class="col g12" id="g-number-f" hidden>
+<div class="field">
+<label for="g-nunit" class="label">Unit</label>
+<input id="g-nunit" class="input" type="text" maxlength="20" placeholder="lb" autocomplete="off" style="max-width: 160px">
+</div>
+<fieldset>
+<legend>Better when it goes</legend>
+<div class="wrap">
+<label class="r"><input type="radio" name="g-dir" value="down" checked><span>Down</span></label>
+<label class="r"><input type="radio" name="g-dir" value="up"><span>Up</span></label>
+<label class="r"><input type="radio" name="g-dir" value="either"><span>Either way</span></label>
+</div>
+</fieldset>
+</div>
+<div class="field">
+<label for="g-counts" class="label">What counts</label>
+<textarea id="g-counts" class="input" rows="3" maxlength="500" aria-describedby="g-counts-hint" placeholder="Brisk walks and bike rides. Not easy strolls."></textarea>
+<p id="g-counts-hint" class="small">Claude matches your entries against these words.</p>
+</div>
+<p class="err" id="g-err" role="alert"></p>
+<div class="wrap">
+<button class="b btn primary" id="g-save" type="submit" style="flex: 2 1 140px">Add goal</button>
+<button class="b btn secondary" id="g-cancel" type="button" style="flex: 1 1 100px">Cancel</button>
+</div>
+</form>
+
+<button class="b panel-btn" id="g-notes-open" type="button" aria-expanded="false" aria-controls="g-notes-panel">
+<span class="grow col g2"><span class="t">Suggest from my notes</span><span class="w">Paste a doctor's note or describe your aim. Claude suggests; you pick.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="card col g12" id="g-notes-panel" hidden>
+<div class="field">
+<label for="g-notes" class="label">Your notes</label>
+<textarea id="g-notes" class="input" rows="4" aria-describedby="g-notes-hint" placeholder="Cut the sweet drinks, eat more fish, less white rice, and walk after dinner."></textarea>
+<p id="g-notes-hint" class="small">Claude reads this once to suggest goals. The notes themselves are not saved.</p>
+</div>
+<button class="b btn primary" id="g-suggest" type="button" disabled>Suggest goals</button>
+<div role="status" class="row" id="g-reading" style="gap: 10px" hidden><span class="sp" aria-hidden="true"></span>Claude is reading your notes</div>
+<p role="status" class="sub" id="g-sug-none" hidden>I found no goal in that. Name a habit, such as "walk after dinner" or "fewer sweet drinks", and ask again.</p>
+<div id="g-sug-state"></div>
+<div class="col g12" id="g-sug-some" hidden>
+<fieldset>
+<legend>Claude suggests these. None is added until you tick it.</legend>
+<div class="col g8" id="g-sug-list"></div>
+</fieldset>
+<button class="b btn primary" id="g-sug-add" type="button" disabled>Tick the goals you want</button>
+</div>
+<p class="err" id="g-sug-err" role="alert" hidden></p>
+</div>
+
+<button class="b panel-btn" id="g-common-open" type="button" aria-expanded="false" aria-controls="g-common-panel">
+<span class="grow col g2"><span class="t">Pick from common goals</span><span class="w">Six everyday goals. Each is added only when you tap Add.</span></span><svg aria-hidden="true" class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+</button>
+<div class="card list-card" id="g-common-panel" hidden>
+<ul class="rlist" id="g-common"></ul>
+<p class="list-foot">Targets are starting points. Edit any goal after you add it.</p>
+</div>
+</section>
+
+<section aria-labelledby="date-h" class="card" style="gap: 10px">
+<h2 id="date-h" class="h2">A date to work toward</h2>
+<div class="col g8" id="d-has" hidden>
+<div class="row" style="gap: 12px">
+<p class="p grow" id="d-text"></p>
+<button class="b btn s secondary" id="d-remove" type="button">Remove</button>
+</div>
+<p class="small">Today counts down to it.</p>
+</div>
+<div class="col g10" id="d-none">
+<p class="sub">Optional. If a check-up or test is coming, add it and Today counts down to it.</p>
+<button class="b btn secondary" id="d-open" type="button" style="align-self: flex-start">Add a date</button>
+<form class="col g12" id="d-form" novalidate hidden>
+<div class="field">
+<label for="d-label" class="label">What it is</label>
+<input id="d-label" class="input" type="text" maxlength="60" placeholder="Blood test" autocomplete="off">
+</div>
+<div class="field">
+<label for="d-date" class="label">Date</label>
+<input id="d-date" class="input" type="date" style="max-width: 220px">
+</div>
+<p class="err" id="d-err" role="alert"></p>
+<div class="wrap">
+<button class="b btn primary" id="d-save" type="submit" style="flex: 2 1 140px">Save date</button>
+<button class="b btn secondary" id="d-cancel" type="button" style="flex: 1 1 100px">Cancel</button>
+</div>
+</form>
+</div>
+</section>
+
+<a href="#reminders" class="link" id="g-rem-link" hidden>Add reminders for these goals</a>
+</main>
+
 
 <!-- ===================== 2 Tell Claude ===================== -->
 <main data-screen="tell" class="screen" hidden>
@@ -310,7 +436,7 @@
 <section aria-labelledby="more-h" class="col g8">
 <h2 id="more-h" class="kicker">Follow up</h2>
 <div class="wrap">
-<button class="b chipbtn" type="button" data-ask="Why does the dinner walk matter?">Why does the dinner walk matter?</button>
+<button class="b chipbtn" type="button" data-ask="Why does a walk after dinner help?">Why does a walk after dinner help?</button>
 <button class="b chipbtn" type="button" data-ask="And compared with last week?">And compared with last week?</button>
 </div>
 <label for="own" class="label" style="margin-top: 4px">Or ask in your own words</label>
@@ -330,22 +456,23 @@
 <h1 class="h1s">Reminders</h1>
 </header>
 
-<p class="sub">A reminder shows at the top of Today when it is due. The first set comes from your plan. Switch any of them off, and add your own below.</p>
-
-<section aria-labelledby="plan-h" class="card list-card">
-<h2 id="plan-h" class="h2">From your plan</h2>
-<ul class="rlist" id="rm-plan"></ul>
-<p class="list-foot">Minutes and rounds follow your plan week: these step up to the full schedule in week 3.</p>
-</section>
+<p class="sub">A reminder shows at the top of Today when it is due, in this app only. There are none until you add one.</p>
 
 <section aria-labelledby="own-h" class="card list-card">
-<h2 id="own-h" class="h2">Your own</h2>
-<p class="sub" id="rm-none" style="padding: 10px 0; border-top: 1px solid #ECEFEA" hidden>None yet. Add one with the form below.</p>
+<h2 id="own-h" class="h2">Your reminders</h2>
+<p class="sub" id="rm-none" style="padding: 10px 0; border-top: 1px solid #ECEFEA" hidden>None yet.</p>
 <ul class="rlist" id="rm-own"></ul>
+<p role="status" class="sub" id="rm-list-note" hidden></p>
+</section>
+
+<section aria-labelledby="idea-h" class="card list-card" id="rm-ideas-card" hidden>
+<h2 id="idea-h" class="h2">Ideas from your goals</h2>
+<p class="sub" style="padding-bottom: 8px">Made from the goals you set. None is on until you add it, and you can change the time after.</p>
+<ul class="rlist" id="rm-ideas"></ul>
 </section>
 
 <form aria-labelledby="add-h" class="card" id="rm-form" style="gap: 12px">
-<h2 id="add-h" class="h2">Add a reminder</h2>
+<h2 id="add-h" class="h2">Write your own</h2>
 <div class="field">
 <label for="what" class="label">Remind me to</label>
 <input id="what" class="input" type="text" maxlength="200" placeholder="Fill the water bottle before work" autocomplete="off" style="width: 100%">
@@ -392,25 +519,11 @@
 <label for="mn-at" class="label">When</label>
 <input id="mn-at" class="input" type="datetime-local" style="max-width: 260px">
 </div>
-<div class="col g10" id="mn-food">
-<fieldset>
-<legend>Added sugar</legend>
-<div class="wrap" id="mn-sugar"></div>
+<fieldset id="mn-goals-f" hidden>
+<legend>Counts toward</legend>
+<div class="col g8" id="mn-goals"></div>
 </fieldset>
-<fieldset>
-<legend>Refined carbs</legend>
-<div class="wrap" id="mn-carbs"></div>
-</fieldset>
-<fieldset>
-<legend>Also</legend>
-<div class="wrap" id="mn-other"></div>
-</fieldset>
-</div>
 <div class="col g10" id="mn-move" hidden>
-<fieldset>
-<legend>Counts as</legend>
-<div class="wrap" id="mn-counts"></div>
-</fieldset>
 <fieldset>
 <legend>How long?</legend>
 <div class="wrap">
@@ -455,6 +568,17 @@
 <div class="sk" aria-hidden="true" style="height: 72px; border-radius: 10px"></div>
 </div>
 <button class="b btn secondary js-cancel" type="button">Cancel</button>
+</section>
+
+<section data-state="no-goals" class="card" aria-labelledby="st1">
+<p class="kicker">No goals yet</p>
+<h2 id="st1" class="h3">A meal, with nothing to check it against</h2>
+<div class="quote">
+<p class="p" style="font-weight: 600">Oatmeal with walnuts and blueberries</p>
+<p class="small">Today, 8:00 AM</p>
+</div>
+<p class="sub">Claude describes what you ate and judges nothing: no tags and no verdict. Those appear only for goals you add.</p>
+<a class="b btn secondary" href="#goals">Add a goal</a>
 </section>
 
 <section data-state="nothing-to-log" class="card" aria-labelledby="st4">

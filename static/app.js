@@ -88,59 +88,47 @@
     });
   }
 
-  // ---------------------------------------------------------------- plan words
-  var TAG_TEXT = {
-    'added_sugar:none': 'No added sugar', 'added_sugar:some': 'Added sugar: some', 'added_sugar:high': 'Added sugar: high',
-    'refined_carbs:minimal': 'Refined carbs: minimal', 'refined_carbs:small': 'Refined carbs: small', 'refined_carbs:large': 'Refined carbs: large',
-    'whole_grain': 'Whole grain', 'fatty_fish': 'Fatty fish', 'alcohol': 'Alcohol', 'fried_food': 'Fried food', 'late_meal': 'Late meal'
-  };
-  var ON_PLAN = { 'added_sugar:none': 1, 'refined_carbs:minimal': 1, 'whole_grain': 1, 'fatty_fish': 1 };
+  // ---------------------------------------------------------------- goals and their links
   var KIND_NEW = { meal: 'New meal', drink: 'New drink', exercise: 'New exercise', weight: 'New weight' };
   var SOURCE = { typed: 'Typed', photo: 'Photo', tap: 'Tap' };
 
   function chip(text, tone) { return h('span', { class: 'chip' + (tone && tone !== 'on' ? ' ' + tone : ''), text: text }); }
-  function tagChip(t) { return chip(TAG_TEXT[t] || t, ON_PLAN[t] ? 'on' : 'watch'); }
-  function aerobicTarget() { var p = APP.plan; return (p && p.aerobic_target) || 100; }
+  // A number written whole when it is whole, otherwise with one decimal (spec/plan.md).
+  function fmtNum(n) { n = Number(n) || 0; return Math.round(n) === n ? String(n) : n.toFixed(1); }
 
   // ---------------------------------------------------------------- shared app state
-  var APP = { plan: null, today: null, week: null, weekEntries: [] };
+  var APP = { today: null, week: null, goals: null, reminders: null };
 
-  // The week so far, for the running counts shown on chips ("Aerobic 40 of 100 min").
-  function weekCounts(entries, upTo) {
-    var c = { aerobic: 0, strength: 0, walkDays: {}, fish: 0 };
-    var ws = APP.week && APP.week.week_start;
-    (entries || []).forEach(function (e) {
-      if (!ws || e.at.slice(0, 10) < ws) return;
-      if (upTo && e.at > upTo.at) return;
-      if (upTo && e.at === upTo.at && e.id > upTo.id) return;
-      if (e.kind === 'exercise') {
-        if (e.counts_as === 'aerobic' && e.minutes) c.aerobic += e.minutes;
-        if (e.counts_as === 'strength') c.strength += 1;
-        if (e.counts_as === 'dinner_walk') c.walkDays[e.at.slice(0, 10)] = 1;
-      }
-      if (e.kind === 'meal' && (e.tags || []).indexOf('fatty_fish') >= 0) c.fish += 1;
-    });
-    c.walks = Object.keys(c.walkDays).length;
-    return c;
-  }
+  function goalById(id) { return (APP.goals || []).filter(function (g) { return g.id === id; })[0] || null; }
+  function rowOf(goalId) { return ((APP.week && APP.week.rows) || []).filter(function (r) { return r.goal_id === goalId; })[0] || null; }
   function inWeek(at) { var w = APP.week; return !!(w && w.week_start && at.slice(0, 10) >= w.week_start && at.slice(0, 10) <= addDays(w.week_start, 6)); }
 
-  // Chips of an entry: its tags, and what it counts toward this week.
-  function entryChips(e, counts) {
+  // A link as the server gives it: {id, amount, name, kind, target, unit, week_total}. A link the
+  // page made itself (an option, a pace) gets the goal's fields and this week's total plus its amount.
+  function fillLink(l, at) {
+    if (l.name !== undefined && l.week_total !== undefined) return l;
+    var g = goalById(l.id);
+    if (!g) return null;
+    var row = rowOf(g.id), amount = l.amount === undefined ? 1 : Number(l.amount) || 0;
+    var base = row && inWeek(at || nowStr()) ? Number(row.count) || 0 : 0;
+    return { id: g.id, amount: amount, name: g.name, kind: g.kind, target: g.target, unit: g.unit, week_total: base + amount };
+  }
+  // "Brisk walking 40 of 150 min", "Fish 1 of 2", "Sugary drinks 1, limit 0".
+  function linkText(l) {
+    if (l.kind === 'less') return l.name + ' ' + fmtNum(l.week_total) + ', limit ' + fmtNum(l.target);
+    return l.name + ' ' + fmtNum(l.week_total) + ' of ' + fmtNum(l.target) + (l.unit === 'min' ? ' min' : '');
+  }
+  function linkChip(l) {
+    if (l.kind === 'less') return chip(linkText(l), Number(l.week_total) > Number(l.target) ? 'watch' : 'plain');
+    return chip(linkText(l), 'on');
+  }
+
+  // Chips of an entry: the goals it counts toward, with the week's total up to it.
+  function entryChips(e) {
     var out = [];
-    if (e.kind === 'meal' || e.kind === 'drink') {
-      (e.tags || []).forEach(function (t) {
-        if (t === 'fatty_fish' && e.kind === 'meal' && counts) out.push(chip('Fatty fish ' + counts.fish + ' of 2', 'on'));
-        else out.push(tagChip(t));
-      });
-    } else if (e.kind === 'exercise') {
-      if (e.running) out.push(chip('Timer running since ' + clock(e.at), 'plain'));
-      else if (e.counts_as === 'aerobic' && e.minutes && counts) out.push(chip('Aerobic ' + counts.aerobic + ' of ' + aerobicTarget() + ' min', 'on'));
-      else if (e.counts_as === 'aerobic') out.push(chip(e.minutes ? 'Aerobic' : 'Aerobic, no duration', e.minutes ? 'on' : 'plain'));
-      if (!e.running && e.counts_as === 'strength') out.push(chip(counts ? 'Strength ' + counts.strength + ' of 2' : 'Strength', 'on'));
-      if (!e.running && e.counts_as === 'dinner_walk') out.push(chip(counts ? 'Dinner walk ' + counts.walks + ' of 7' : 'Dinner walk', 'on'));
-      if (!e.running && e.counts_as === 'none') out.push(chip(e.minutes ? 'Easy, ' + e.minutes + ' min' : 'No duration', 'plain'));
-    }
+    if (e.kind === 'exercise' && e.running) out.push(chip('Timer running since ' + clock(e.at), 'plain'));
+    (e.goals || []).forEach(function (l) { var f = fillLink(l, e.at); if (f) out.push(linkChip(f)); });
+    if (e.kind === 'exercise' && !e.running && !out.length && !e.minutes) out.push(chip('No duration', 'plain'));
     return out;
   }
 
@@ -212,10 +200,8 @@
 
   function loadToday() {
     var err = $('t-err');
-    return Promise.all([api('GET', '/api/today'), api('GET', '/api/week')]).then(function (res) {
-      APP.today = res[0]; APP.plan = res[0].plan; APP.week = res[1];
-      var ws = APP.week.week_start || todayStr();
-      return api('GET', '/api/entries?from=' + ws + '&to=' + addDays(ws, 6)).then(function (r) { APP.weekEntries = r.entries || []; }, function () { APP.weekEntries = []; });
+    return Promise.all([api('GET', '/api/today'), api('GET', '/api/week'), api('GET', '/api/goals'), api('GET', '/api/reminders')]).then(function (res) {
+      APP.today = res[0]; APP.week = res[1]; APP.goals = res[2].goals || []; APP.reminders = res[3].reminders || [];
     }).then(function () {
       show(err, false);
       renderToday();
@@ -226,144 +212,40 @@
   }
 
   function renderToday() {
-    var t = APP.today, p = APP.plan || {};
+    var t = APP.today, goals = APP.goals || [], first = goals.length === 0;
     $('t-date').textContent = dayName(t.date);
-    var line;
-    if (!p.start_date) line = 'Set the start date of your 90-day plan to begin.';
-    else if (!p.day) line = 'Your plan starts on ' + dayName(p.start_date) + '. Fasting retest in ' + p.retest + '.';
-    else if (p.day > (p.days || 90)) line = 'Day ' + p.day + ': the 90 days are done. Time for the fasting retest.';
-    else line = 'Week ' + p.week + ', day ' + p.day + ' of ' + (p.days || 90) + '. Fasting retest in ' + p.retest + '.';
-    $('t-plan').textContent = line;
-    $('set-start').value = p.start_date || todayStr();
-    renderFirstRun();
+    $('t-sub').textContent = t.target_date ? targetText(t.target_date) : ((t.entries || []).length ? '' : 'Nothing logged yet.');
+    show($('t-sub'), !!$('t-sub').textContent);
+    var open = card('first-open');
+    show(open, first);
+    $('tr-goals').textContent = first ? 'None yet' : plural(goals.length, 'goal', 'goals');
+    $('tr-rems').textContent = (APP.reminders || []).length ? plural(APP.reminders.length, 'reminder', 'reminders') : 'None yet';
     renderReminder();
     renderWeek();
     renderWeight();
     renderLog();
+    var left = $('t-left');
+    show(left, !$('t-reminder').hidden || !$('t-week').hidden || !$('t-weight').hidden);
   }
 
-  // -- settings
-  $('t-settings').addEventListener('click', function () {
-    var s = $('settings'), open = s.hidden;
-    show(s, open); this.setAttribute('aria-expanded', open ? 'true' : 'false');
-  });
-  $('set-save').addEventListener('click', function () {
-    var v = $('set-start').value;
-    $('set-err').textContent = '';
-    api('PUT', '/api/plan', { start_date: v }).then(function () { show($('settings'), false); loadToday(); },
-      function (e) { $('set-err').textContent = e.message; });
-  });
+  // "Blood test on Mar 9, 90 days away."
+  function targetText(d) {
+    var on = parseAt(d.date), n = d.days_away;
+    var when = n > 1 ? n + ' days away' : n === 1 ? 'tomorrow' : n === 0 ? 'today' : n === -1 ? 'yesterday' : (-n) + ' days ago';
+    return d.label + ' on ' + MON[on.getMonth()] + ' ' + on.getDate() + ', ' + when + '.';
+  }
 
-  // -- first run: six short questions while the plan has no start date
-  var FR = { step: 0, drinks: {}, active: false };
-  var DRINKS = [['water', 'Water'], ['tea', 'Coffee or tea, unsweetened'], ['milktea', 'Milk tea or sweet coffee'],
-    ['soda', 'Soda'], ['juice', 'Juice'], ['alcohol', 'Beer, wine or spirits']];
-  var FR_STEPS = [
-    { q: 'When does your plan start?', p: 'Day 1 of the 90 days. The week grid and the reminders count from it.' },
-    { q: 'What do you drink on a typical day?' },
-    { q: 'What do you weigh this morning?', p: 'Weight is the only body measure the app keeps. Leave it empty to skip.' },
-    { q: 'Which reminders do you want?', p: 'They show at the top of Today when they are due, in the app only.' },
-    { q: 'Add a reminder for your drinks?', p: 'Sugary drinks and alcohol are the first things your plan cuts.' },
-    { q: 'You are set up', p: 'Type or dictate what you ate, drank or did, or take a photo. Claude proposes entries with plan tags; nothing is saved until you tap Save.' }
-  ];
-
-  function renderFirstRun() {
-    var sec = card('first-run');
-    if (APP.plan && APP.plan.start_date && !FR.active) { show(sec, false); return; }
-    if (!FR.active) { FR.active = true; FR.step = 0; }
-    show(sec, true);
-    var s = FR_STEPS[FR.step], body = clear($('fr-body'));
-    $('fr-step').textContent = 'First run, question ' + (FR.step + 1) + ' of ' + FR_STEPS.length;
-    $('fr-err').textContent = '';
-    show($('fr-drinks'), FR.step === 1);
-    $('fr-next').disabled = false;
-    $('fr-next').textContent = FR.step === FR_STEPS.length - 1 ? 'Start' : 'Next';
-    show($('fr-skip'), FR.step < FR_STEPS.length - 1);
-    if (FR.step !== 1) {
-      body.appendChild(h('h2', { class: 'h2', id: 'fr-h', text: s.q }));
-      if (s.p) body.appendChild(h('p', { class: 'sub', text: s.p }));
-      sec.setAttribute('aria-labelledby', 'fr-h');
-    } else {
-      sec.setAttribute('aria-labelledby', 'fr-q');
+  // -- the reminder that is due (spec/plan.md, "Reminders")
+  function remGoal(r) { return r && r.goal_id ? goalById(r.goal_id) : null; }
+  function evening(r) { return (r.time || '') >= '17:00'; }
+  function nextDayText(r) {
+    var wd = (parseAt(APP.today.date).getDay() + 6) % 7, days = r.days || [];
+    for (var i = 1; i <= 7; i++) {
+      var d = (wd + i) % 7;
+      if (days.indexOf(d) >= 0) return i === 1 ? 'tomorrow' : 'on ' + ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d];
     }
-    if (FR.step === 0) {
-      body.appendChild(h('label', { for: 'fr-date', class: 'label', text: 'Start date' }));
-      body.appendChild(h('input', { id: 'fr-date', class: 'input', type: 'date', value: (APP.plan && APP.plan.start_date) || todayStr(), style: 'max-width: 220px' }));
-    } else if (FR.step === 1) {
-      var list = clear($('fr-drink-list'));
-      DRINKS.forEach(function (d) {
-        var box = h('input', { type: 'checkbox', checked: !!FR.drinks[d[0]], onchange: function () { FR.drinks[d[0]] = box.checked; frDrinksNext(); } });
-        list.appendChild(h('label', { class: 'r' }, [box, h('span', { text: d[1] })]));
-      });
-      frDrinksNext();
-    } else if (FR.step === 2) {
-      body.appendChild(h('label', { for: 'fr-lb', class: 'label', text: 'Weight in pounds' }));
-      body.appendChild(h('input', { id: 'fr-lb', class: 'input', type: 'number', step: '0.1', min: '80', max: '500', inputmode: 'decimal', style: 'max-width: 160px' }));
-    } else if (FR.step === 3) {
-      var ul = h('ul', { class: 'rlist' });
-      body.appendChild(ul);
-      api('GET', '/api/reminders').then(function (r) {
-        (r.reminders || []).filter(function (x) { return !x.own; }).forEach(function (x) { ul.appendChild(reminderRow(x)); });
-      }, function (e) { $('fr-err').textContent = e.message; });
-    } else if (FR.step === 4) {
-      FR.suggest = frSuggestions();
-      if (!FR.suggest.length) body.appendChild(h('p', { class: 'p', text: 'Your drinks are already on plan. Nothing to add.' }));
-      var wrap = h('div', { class: 'wrap' });
-      FR.suggest.forEach(function (sg) {
-        var box = h('input', { type: 'checkbox', checked: true, onchange: function () { sg.on = box.checked; } });
-        sg.on = true;
-        wrap.appendChild(h('label', { class: 'r' }, [box, h('span', { text: sg.title + ', ' + daysText(sg.days).toLowerCase() + ' at ' + clockHM(sg.time) })]));
-      });
-      body.appendChild(wrap);
-    }
+    return 'on its next day';
   }
-  function frDrinksNext() {
-    var any = DRINKS.some(function (d) { return FR.drinks[d[0]]; });
-    $('fr-next').disabled = !any;
-  }
-  function frSuggestions() {
-    var out = [];
-    if (FR.drinks.milktea || FR.drinks.soda || FR.drinks.juice) out.push({ title: 'Unsweetened tea instead of milk tea', time: '15:00', days: [0, 1, 2, 3, 4] });
-    if (FR.drinks.alcohol) out.push({ title: 'Sparkling water instead of a drink tonight', time: '18:30', days: [0, 1, 2, 3, 4, 5, 6] });
-    return out;
-  }
-  $('fr-next').addEventListener('click', function () {
-    var btn = this, step = FR.step, work = Promise.resolve();
-    if (step === 0) {
-      var d = $('fr-date').value;
-      if (!d) { $('fr-err').textContent = 'Pick the day your plan starts.'; return; }
-      work = api('PUT', '/api/plan', { start_date: d }).then(function (p) { APP.plan = p; });
-    } else if (step === 2) {
-      var v = $('fr-lb').value.trim();
-      if (v) {
-        var lb = parseFloat(v);
-        if (!(lb >= 80 && lb <= 500)) { $('fr-err').textContent = 'Enter a weight between 80 and 500 lb.'; return; }
-        work = api('POST', '/api/entries', { kind: 'weight', at: nowStr(), pounds: Math.round(lb * 10) / 10, source: 'typed' });
-      }
-    } else if (step === 4) {
-      work = (FR.suggest || []).filter(function (s) { return s.on; }).reduce(function (pr, s) {
-        return pr.then(function () { return api('POST', '/api/reminders', { title: s.title, time: s.time, days: s.days }); });
-      }, Promise.resolve());
-    } else if (step === FR_STEPS.length - 1) {
-      FR.active = false; loadToday(); return;
-    }
-    btn.disabled = true;
-    work.then(function () { FR.step = step + 1; renderFirstRun(); }, function (e) { btn.disabled = false; $('fr-err').textContent = e.message; });
-  });
-  $('fr-skip').addEventListener('click', function () {
-    var work = (APP.plan && APP.plan.start_date) ? Promise.resolve() : api('PUT', '/api/plan', { start_date: ($('fr-date') && $('fr-date').value) || todayStr() });
-    work.then(function () { FR.active = false; loadToday(); }, function (e) { $('fr-err').textContent = e.message; });
-  });
-
-  // -- the reminder that is due
-  var REM_TEXT = {
-    walk: ['After-dinner walk', '10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.'],
-    aerobic: [null, 'Brisk means you can talk in full sentences but not sing. Only brisk minutes count toward your aerobic goal.'],
-    strength: [null, 'At home, no equipment: chair squats, push-ups, backpack rows, lunges, glute bridges and a plank, 10 to 15 reps each.'],
-    long: [null, 'The longer session of the week, at a brisk pace: a walk, a ride or a hike.'],
-    fish: [null, 'Salmon, mackerel, sardines, herring, yellowtail or fatty tuna, about 3 to 4 oz. Sashimi rather than sushi.'],
-    weigh: [null, 'Before breakfast, on the same scale. Swings of 1 to 2 lb from day to day are normal.']
-  };
 
   function renderReminder() {
     var sec = $('t-reminder'), t = APP.today;
@@ -372,39 +254,42 @@
     show($('rem-err'), false);
     if (!r) { show(sec, false); return; }
     show(sec, true);
-    var txt = r.key ? REM_TEXT[r.key] : null;
-    $('rem-kicker').textContent = r.own ? 'Reminder, your own' : 'Reminder, from your plan';
-    $('next-h').textContent = (txt && txt[0]) || r.title;
-    $('rem-text').textContent = r.key ? txt[1] : 'Every ' + daysText(r.days).toLowerCase().replace(/^every /, '') + ' at ' + clockHM(r.time) + '.';
+    var g = remGoal(r), row = g ? rowOf(g.id) : null;
+    $('rem-kicker').textContent = 'Your reminder, ' + clockHM(r.time);
+    $('next-h').textContent = r.title;
+    var line;
+    if (g && row && g.kind !== 'number' && !st) line = 'For your goal ' + g.name + ': ' + row.total + ' so far this week.';
+    else if (g) line = 'For your goal ' + g.name + '.';
+    else line = daysText(r.days) + ', ' + clockHM(r.time) + '.';
+    $('rem-text').textContent = line;
     show($('rem-text'), true);
-    var doBtn = $('rem-do'), skip = $('rem-skip');
-    doBtn.textContent = { walk: 'Done, 12 min', aerobic: 'Start timer', long: 'Start timer', strength: 'Done, one round', fish: 'Log a meal', weigh: 'Log weight' }[r.key] || 'Done';
-    skip.textContent = r.key === 'walk' ? 'Skip tonight' : 'Skip today';
+    $('rem-do').textContent = 'Done';
+    $('rem-skip').textContent = evening(r) ? 'Skip tonight' : 'Skip today';
     show($('rem-actions'), !st);
     show($('rem-done'), !!st && st.kind === 'done');
     show($('rem-skipped'), !!st && st.kind === 'skipped');
     if (st && st.kind === 'done') $('rem-done-text').textContent = st.text;
-    if (st && st.kind === 'skipped') $('rem-skipped-text').textContent = r.key === 'walk' ? "Skipped tonight. Tomorrow's walk shows up after dinner." : 'Skipped for today. It shows again on its next day.';
+    if (st && st.kind === 'skipped') $('rem-skipped-text').textContent = (evening(r) ? 'Skipped tonight.' : 'Skipped for today.') + ' It shows again ' + nextDayText(r) + ' at ' + clockHM(r.time) + '.';
   }
 
   function remFail(e) { $('rem-err').textContent = e.message; show($('rem-err'), true); }
 
+  // Done: with a tap title it logs that entry at once; for a goal without one it leads to logging
+  // it; for a reminder the user wrote, or one for a goal to do less of, it puts it away for the day.
   $('rem-do').addEventListener('click', function () {
-    var r = APP.today.reminder, at = nowStr(), entry = null;
+    var r = APP.today.reminder, at = nowStr(), entry = null, g = remGoal(r);
     if (!r) return;
-    if (r.key === 'fish') { go('tell'); return; }
-    if (r.key === 'weigh') { openWeight(); return; }
-    if (r.key === 'walk') entry = { kind: 'exercise', at: at, title: 'Easy walk after dinner, 12 min', counts_as: 'dinner_walk', minutes: 12, source: 'tap' };
-    else if (r.key === 'aerobic' || r.key === 'long') entry = { kind: 'exercise', at: at, title: r.key === 'long' ? 'Longer aerobic session' : 'Brisk walk', counts_as: 'aerobic', running: true, source: 'tap' };
-    else if (r.key === 'strength') entry = { kind: 'exercise', at: at, title: r.title, counts_as: 'strength', source: 'tap' };
+    if (g && r.tap) entry = { kind: 'exercise', at: at, title: r.tap, source: 'tap', goals: [{ id: g.id, amount: 1 }] };
+    else if (g && g.kind === 'more') { go('tell'); return; }
+    else if (g && g.kind === 'number') { openWeight(); return; }
     var work = entry ? api('POST', '/api/entries', entry) : api('POST', '/api/reminders/' + r.id + '/skip', { date: APP.today.date });
     work.then(function (made) {
       var text = 'Done for today.';
-      if (entry && r.key === 'walk') {
-        var c = weekCounts(APP.weekEntries.concat([made]));
-        text = 'Logged at ' + clock(made.at) + '. That is ' + c.walks + ' of 7 dinner walks this week.';
-      } else if (entry && entry.running) text = 'Timer started at ' + clock(made.at) + '. Stop it from Today\'s log when you are back.';
-      else if (entry) text = 'Logged at ' + clock(made.at) + '.';
+      if (entry) {
+        var l = ((made && made.goals) || []).filter(function (x) { return x.id === g.id; })[0];
+        text = 'Logged at ' + clock(made.at) + '.';
+        if (l && l.kind === 'more') text += ' ' + l.name + ' is ' + fmtNum(l.week_total) + ' of ' + fmtNum(l.target) + ' ' + l.unit + ' this week.';
+      }
       REM.status = { date: APP.today.date, reminder: r, kind: 'done', entry: entry ? made : null, text: text };
       loadToday();
     }, remFail);
@@ -426,14 +311,16 @@
   $('rem-undo-done').addEventListener('click', undoReminder);
   $('rem-undo-skip').addEventListener('click', undoReminder);
 
-  // -- the week grid
+  // -- the week grid: one row for each goal to do more or less of; a number goal is the weight card
   function renderWeek() {
     var w = APP.week, rows = clear($('wk-rows'));
+    var list = ((w && w.rows) || []).filter(function (r) { return r.kind !== 'number'; });
+    show($('t-week'), list.length > 0);
     var head = $('wk-head').children, idx = w && w.today ? (parseAt(w.today).getDay() + 6) % 7 : -1;
     for (var i = 1; i < head.length; i++) head[i].className = (i - 1 === idx) ? 'now' : '';
     var NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    var SAY = { on: 'on plan', off: 'off plan', due: 'due today', missed: 'missed', plan: 'planned', none: 'nothing' };
-    ((w && w.rows) || []).forEach(function (r) {
+    var SAY = { on: 'on track', off: 'over a limit', due: 'due today', missed: 'missed', plan: 'reminder set', none: 'nothing' };
+    list.forEach(function (r) {
       var said = r.days.map(function (d, i) { return NAMES[i] + ' ' + SAY[d]; }).join(', ');
       var row = h('div', { class: 'grid-row wk-row', role: 'listitem', 'aria-label': r.name + ', ' + r.total + '. ' + said }, [
         h('div', { class: 'col' }, [h('span', { style: 'font-size: 14px; line-height: 20px; font-weight: 600', text: r.name }),
@@ -446,8 +333,9 @@
 
   // -- the weight card
   function renderWeight() {
-    var w = APP.today.weight, p = APP.plan || {};
+    var w = APP.today.weight;
     var spark = $('wt-spark');
+    show($('t-weight'), (APP.goals || []).some(function (g) { return g.kind === 'number'; }));
     if (!w) {
       $('wt-h').textContent = 'Weight';
       $('wt-value').textContent = 'No weight yet';
@@ -457,16 +345,16 @@
       var last = w.series && w.series.length ? w.series[w.series.length - 1].date : APP.today.date;
       $('wt-h').textContent = last === APP.today.date ? 'Weight, this morning' : 'Weight, ' + dayName(last);
       $('wt-value').textContent = w.pounds.toFixed(1) + ' lb';
-      var since = '';
-      if (p.start_date) {
-        var days = Math.round((parseAt(APP.today.date) - parseAt(p.start_date)) / 86400000);
-        since = days >= 0 && days < 7 ? 'on ' + WD_LONG[parseAt(p.start_date).getDay()] : 'on ' + MON[parseAt(p.start_date).getMonth()] + ' ' + parseAt(p.start_date).getDate();
+      var since = '', fd = w.first_date;
+      if (fd) {
+        var days = Math.round((parseAt(APP.today.date) - parseAt(fd)) / 86400000);
+        since = days >= 0 && days < 7 ? WD_LONG[parseAt(fd).getDay()] : MON[parseAt(fd).getMonth()] + ' ' + parseAt(fd).getDate();
       }
       var ch = w.change, txt = '';
-      if (ch === null || ch === undefined || !p.start_date) txt = '';
-      else if (ch < 0) txt = 'Down ' + Math.abs(ch).toFixed(1) + ' lb since you started ' + since + '.';
-      else if (ch > 0) txt = 'Up ' + ch.toFixed(1) + ' lb since you started ' + since + '.';
-      else txt = 'Same as when you started ' + since + '.';
+      if (ch === null || ch === undefined || !fd || fd === APP.today.date) txt = '';
+      else if (ch < 0) txt = 'Down ' + Math.abs(ch).toFixed(1) + ' lb since your first weigh-in, ' + since + '.';
+      else if (ch > 0) txt = 'Up ' + ch.toFixed(1) + ' lb since your first weigh-in, ' + since + '.';
+      else txt = 'Same as your first weigh-in, ' + since + '.';
       $('wt-delta').textContent = txt;
       var pts = (w.series || []).slice(-7);
       show(spark, pts.length > 0);
@@ -518,16 +406,17 @@
     entries.forEach(function (e) { if (e.kind === 'meal') meals++; if (e.kind === 'drink') drinks++; });
     var moving = (t.summary && t.summary.moving_minutes) || 0;
     $('t-summary').textContent = plural(meals, 'meal', 'meals') + ', ' + plural(drinks, 'drink', 'drinks') + ', ' + moving + ' min moving';
-    show(card('empty-day'), entries.length === 0);
-    if (!entries.length) $('empty-text').textContent = emptyDayText(t.date);
+    var first = !(APP.goals || []).length;
+    show(card('empty-day'), entries.length === 0 && !first);
+    show($('t-log-empty'), entries.length === 0 && first);
+    show($('t-summary'), entries.length > 0);
     entries.forEach(function (e) {
-      var counts = inWeek(e.at) ? weekCounts(APP.weekEntries, e) : null;
       var src = SOURCE[e.source] || 'Typed';
       if (e.ai && e.ai.proposed) src += e.ai.edited ? ', Claude, edited' : ', Claude';
       var what = h('div', { class: 'what' }, [
         h('button', { class: 'edit', type: 'button', 'aria-label': 'Edit ' + e.title, onclick: function () { go('entry/' + e.id); } }, [h('p', { class: 'title', text: e.title })])
       ]);
-      var chips = entryChips(e, counts);
+      var chips = entryChips(e);
       if (chips.length) what.appendChild(h('div', { class: 'chips' }, chips));
       if (e.line) what.appendChild(h('p', { class: 'sub', text: e.line }));
       if (e.kind === 'exercise' && e.running) {
@@ -549,12 +438,229 @@
       $('t-err').textContent = x.message; show($('t-err'), true);
     });
   }
-  function emptyDayText(date) {
-    var d = parseAt(date), day = WD_LONG[d.getDay()], wd = (d.getDay() + 6) % 7;
-    var plan = { 0: 'a brisk walk or cycling day', 1: 'a strength day', 2: 'a brisk walk or cycling day', 3: 'a rest day on your plan, or an easy walk', 4: 'a strength day', 5: 'the day for the longer aerobic session', 6: 'a brisk walk or cycling day' }[wd];
-    var first = new Date().getHours() < 11 ? 'Start with breakfast' : 'Start with your last meal';
-    return day + ' is ' + plan + (wd === 3 ? '. ' : ' on your plan. ') + first + ': type it, dictate it or snap it.';
+  // ================================================================ 2 Your goals
+  var GO = { panel: '', editing: null, goals: [], common: [], date: null, sug: null, picked: {}, busy: false };
+
+  ENTER.goals = function () { loadGoals(); };
+
+  function loadGoals() {
+    return Promise.all([api('GET', '/api/goals'), api('GET', '/api/goals/common'), api('GET', '/api/target-date')]).then(function (res) {
+      GO.goals = res[0].goals || []; APP.goals = GO.goals; GO.common = res[1].common || []; GO.date = res[2].target_date || null;
+      show($('g-list-err'), false);
+      renderGoals();
+    }, function (e) { $('g-list-err').textContent = e.message; show($('g-list-err'), true); });
   }
+  function goalNote(text) { $('g-note').textContent = text || ''; show($('g-note'), !!text); }
+  function goalsHas(name) { var n = (name || '').trim().toLowerCase(); return GO.goals.some(function (g) { return g.name.toLowerCase() === n; }); }
+
+  function renderGoals() {
+    var n = GO.goals.length, list = clear($('g-list'));
+    $('g-intro').textContent = n === 0
+      ? 'Goals decide what Today shows for your week and what Claude checks your entries against. You start with none.'
+      : 'Today shows one row per goal, in this order. Claude checks your entries against these goals and nothing else.';
+    $('list-h').textContent = n === 0 ? 'No goals yet' : plural(n, 'goal', 'goals');
+    show($('g-none'), n === 0);
+    GO.goals.forEach(function (g, i) {
+      list.appendChild(h('li', null, [
+        h('div', { class: 'col g2' }, [h('span', { class: 'n', text: g.name }), h('span', { class: 'rule', text: g.rule }),
+          g.counts ? h('span', { class: 'cnt', text: 'Counts: ' + g.counts }) : null]),
+        h('div', { class: 'acts' }, [
+          h('button', { class: 'b btn s secondary', type: 'button', disabled: i === 0, 'aria-label': 'Move ' + g.name + ' up', text: 'Move up', onclick: function () { moveUp(i); } }),
+          h('button', { class: 'b btn s secondary', type: 'button', 'aria-label': 'Edit ' + g.name, text: 'Edit', onclick: function () { editGoal(g); } }),
+          h('button', { class: 'b btn s secondary', type: 'button', 'aria-label': 'Remove ' + g.name, text: 'Remove', onclick: function () { removeGoal(g); } })
+        ])
+      ]));
+    });
+    show($('g-rem-link'), n > 0);
+    // the three ways to add one
+    [['own', 'g-own-open', 'g-own'], ['notes', 'g-notes-open', 'g-notes-panel'], ['common', 'g-common-open', 'g-common-panel']].forEach(function (x) {
+      $(x[1]).setAttribute('aria-expanded', GO.panel === x[0] ? 'true' : 'false');
+      show($(x[2]), GO.panel === x[0]);
+    });
+    $('g-own-title').textContent = GO.editing ? 'Edit goal' : 'Write your own';
+    $('g-save').textContent = GO.editing ? 'Save changes' : 'Add goal';
+    goalKind();
+    renderSuggestions();
+    var common = clear($('g-common'));
+    GO.common.forEach(function (c) {
+      var added = c.added || goalsHas(c.name);
+      common.appendChild(h('li', null, [
+        h('div', { class: 'grow col g2' }, [h('span', { class: 't', text: c.name }), h('span', { class: 'w', text: c.rule })]),
+        h('button', { class: 'b btn s add', type: 'button', disabled: added, 'aria-label': added ? c.name + ' is in your goals' : 'Add ' + c.name, text: added ? 'Added' : 'Add',
+          onclick: function () { addCommon(c); } })
+      ]));
+    });
+    var d = GO.date;
+    show($('d-has'), !!d); show($('d-none'), !d);
+    if (d) $('d-text').textContent = dateText(d);
+  }
+
+  function dateText(d) {
+    var on = parseAt(d.date), n = d.days_away;
+    var when = n > 1 ? n + ' days away' : n === 1 ? 'tomorrow' : n === 0 ? 'today' : (-n) + (n === -1 ? ' day ago' : ' days ago');
+    return d.label + ', ' + MON[on.getMonth()] + ' ' + on.getDate() + ', ' + on.getFullYear() + ' (' + when + ')';
+  }
+
+  function openPanel(name) {
+    var open = GO.panel === name;
+    GO.panel = open ? '' : name;
+    if (name !== 'own' || open) { GO.editing = null; resetGoalForm(); }
+    $('g-err').textContent = '';
+    goalNote('');
+    renderGoals();
+  }
+  $('g-own-open').addEventListener('click', function () { openPanel('own'); });
+  $('g-notes-open').addEventListener('click', function () { openPanel('notes'); });
+  $('g-common-open').addEventListener('click', function () { openPanel('common'); });
+
+  // -- write your own, or edit one
+  function resetGoalForm(g) {
+    g = g || {};
+    $('g-name').value = g.name || '';
+    var kind = g.kind || 'more';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="g-kind"]'), function (el) { el.checked = el.value === kind; });
+    $('g-target').value = g.kind && g.kind !== 'number' && g.target !== null && g.target !== undefined ? String(g.target) : '';
+    $('g-unit').value = g.kind && g.kind !== 'number' ? g.unit : '';
+    $('g-nunit').value = g.kind === 'number' ? g.unit : '';
+    var dir = g.direction || 'down';
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="g-dir"]'), function (el) { el.checked = el.value === dir; });
+    $('g-counts').value = g.counts || '';
+    $('g-err').textContent = '';
+  }
+  function goalKindVal() { var el = document.querySelector('input[name="g-kind"]:checked'); return el ? el.value : 'more'; }
+  function goalKind() {
+    var k = goalKindVal();
+    show($('g-count-f'), k !== 'number');
+    show($('g-number-f'), k === 'number');
+    $('g-target-l').textContent = k === 'less' ? 'At most, per week' : 'At least, per week';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="g-kind"]'), function (el) { el.addEventListener('change', function () { $('g-err').textContent = ''; goalKind(); }); });
+  ['g-name', 'g-target', 'g-unit', 'g-nunit', 'g-counts'].forEach(function (id) { $(id).addEventListener('input', function () { $('g-err').textContent = ''; }); });
+  $('g-cancel').addEventListener('click', function () { GO.panel = ''; GO.editing = null; resetGoalForm(); renderGoals(); });
+  $('g-own').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('g-name').value.trim(), kind = goalKindVal(), body = { name: name, kind: kind, counts: $('g-counts').value.trim() };
+    if (!name) { $('g-err').textContent = 'Give the goal a name.'; return; }
+    if (kind === 'number') {
+      if (!$('g-nunit').value.trim()) { $('g-err').textContent = 'Enter a unit, such as lb.'; return; }
+      body.unit = $('g-nunit').value.trim();
+      body.direction = (document.querySelector('input[name="g-dir"]:checked') || {}).value || 'down';
+    } else {
+      var raw = $('g-target').value.trim(), v = Number(raw);
+      if (raw === '' || !(v >= 0 && v <= 10000) || Math.floor(v) !== v) { $('g-err').textContent = 'Enter a whole number from 0 to 10000.'; return; }
+      if (!$('g-unit').value.trim()) { $('g-err').textContent = 'Enter a unit, such as min or servings.'; return; }
+      body.target = v; body.unit = $('g-unit').value.trim();
+    }
+    var editing = GO.editing;
+    var work = editing ? api('PATCH', '/api/goals/' + editing.id, body) : api('POST', '/api/goals', body);
+    work.then(function (g) {
+      GO.panel = ''; GO.editing = null; resetGoalForm();
+      return loadGoals().then(function () { goalNote(editing ? 'Saved changes to ' + g.name + '.' : 'Added ' + g.name + '.'); });
+    }, function (e) { $('g-err').textContent = e.message; });
+  });
+  function editGoal(g) {
+    GO.panel = 'own'; GO.editing = g;
+    resetGoalForm(g);
+    goalNote('');
+    renderGoals();
+    $('g-name').focus();
+  }
+  function moveUp(i) {
+    if (i < 1) return;
+    var ids = GO.goals.map(function (g) { return g.id; }), g = GO.goals[i];
+    ids.splice(i - 1, 0, ids.splice(i, 1)[0]);
+    api('PUT', '/api/goals/order', { order: ids }).then(function (r) {
+      GO.goals = r.goals || []; APP.goals = GO.goals;
+      renderGoals();
+      goalNote(g.name + ' moved up. Today shows it one row higher.');
+    }, function (e) { goalNote(e.message); });
+  }
+  function removeGoal(g) {
+    api('DELETE', '/api/goals/' + g.id).then(function () {
+      if (GO.editing && GO.editing.id === g.id) { GO.editing = null; GO.panel = ''; resetGoalForm(); }
+      return loadGoals().then(function () { goalNote('Removed ' + g.name + '. Entries already in your log stay.'); });
+    }, function (e) { goalNote(e.message); });
+  }
+  function addCommon(c) {
+    api('POST', '/api/goals', { common: c.key }).then(function (g) {
+      return loadGoals().then(function () { goalNote('Added ' + g.name + '. Edit it to change the target.'); });
+    }, function (e) { goalNote(e.message); });
+  }
+
+  // -- suggest from my notes: nothing is stored until the user ticks a goal and adds it
+  function renderSuggestions() {
+    var s = GO.sug, empty = $('g-notes').value.trim() === '';
+    $('g-suggest').disabled = empty || GO.busy;
+    show($('g-reading'), GO.busy);
+    show($('g-sug-none'), !!s && !GO.busy && !s.error && s.list.length === 0);
+    show($('g-sug-some'), !!s && !GO.busy && !s.error && s.list.length > 0);
+    if (!s || s.error || GO.busy) return;
+    var box = clear($('g-sug-list')), picked = 0;
+    s.list.forEach(function (x, i) {
+      var already = x.added || goalsHas(x.name), on = !already && !!GO.picked[i];
+      if (on) picked += 1;
+      var inp = h('input', { type: 'checkbox', checked: on, disabled: already, onchange: function () { GO.picked[i] = inp.checked; renderSuggestions(); } });
+      box.appendChild(h('label', { class: 'ck' }, [inp, h('span', { class: 'grow col g2' }, [
+        h('span', { class: 'n', text: x.name }), h('span', { class: 'rule', text: x.rule }),
+        h('span', { class: 'from', text: already ? 'Already in your goals.' : 'From your words: "' + x.from + '"' })])]));
+    });
+    $('g-sug-add').disabled = picked === 0;
+    $('g-sug-add').textContent = picked === 0 ? 'Tick the goals you want' : 'Add ' + plural(picked, 'goal', 'goals');
+  }
+  $('g-notes').addEventListener('input', function () { GO.sug = null; GO.picked = {}; clearState($('g-sug-state')); show($('g-sug-err'), false); renderSuggestions(); });
+  $('g-suggest').addEventListener('click', function () {
+    var notes = $('g-notes').value.trim();
+    if (!notes || GO.busy) return;
+    GO.busy = true; GO.sug = null; GO.picked = {};
+    clearState($('g-sug-state')); show($('g-sug-err'), false); goalNote('');
+    renderSuggestions();
+    api('POST', '/api/goals/suggest', { notes: notes, now: nowStr() }).then(function (out) {
+      GO.busy = false;
+      GO.sug = { list: out.suggestions || [] };
+      renderSuggestions();
+    }, function (e) {
+      GO.busy = false;
+      GO.sug = { list: [], error: e };
+      renderSuggestions();
+      if (e.code === 'bad_request') { $('g-sug-err').textContent = e.message; show($('g-sug-err'), true); }
+      else failState($('g-sug-state'), e, function () { $('g-suggest').click(); });
+    });
+  });
+  $('g-sug-add').addEventListener('click', function () {
+    var s = GO.sug;
+    if (!s) return;
+    var list = s.list.filter(function (x, i) { return GO.picked[i] && !x.added && !goalsHas(x.name); });
+    if (!list.length) return;
+    var btn = this;
+    btn.disabled = true;
+    list.reduce(function (pr, x) {
+      return pr.then(function () {
+        var body = { name: x.name, kind: x.kind, unit: x.unit, counts: x.counts || '' };
+        if (x.kind === 'number') body.direction = x.direction || 'down'; else body.target = x.target;
+        return api('POST', '/api/goals', body);
+      });
+    }, Promise.resolve()).then(function () {
+      GO.panel = ''; GO.sug = null; GO.picked = {}; $('g-notes').value = '';
+      return loadGoals().then(function () { goalNote('Added ' + plural(list.length, 'goal', 'goals') + ' from your notes. Edit any of them below.'); });
+    }, function (e) { btn.disabled = false; $('g-sug-err').textContent = e.message; show($('g-sug-err'), true); loadGoals(); });
+  });
+
+  // -- a date to work toward
+  $('d-open').addEventListener('click', function () { show($('d-form'), true); show($('d-open'), false); $('d-err').textContent = ''; $('d-label').focus(); });
+  $('d-cancel').addEventListener('click', function () { show($('d-form'), false); show($('d-open'), true); $('d-err').textContent = ''; });
+  ['d-label', 'd-date'].forEach(function (id) { $(id).addEventListener('input', function () { $('d-err').textContent = ''; }); });
+  $('d-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var label = $('d-label').value.trim(), date = $('d-date').value;
+    if (!label || !date) { $('d-err').textContent = 'Enter what it is and pick a date.'; return; }
+    api('PUT', '/api/target-date', { label: label, date: date, now: nowStr() }).then(function (r) {
+      GO.date = r.target_date; show($('d-form'), false); show($('d-open'), true); $('d-label').value = ''; $('d-date').value = '';
+      renderGoals();
+    }, function (e) { $('d-err').textContent = e.message; });
+  });
+  $('d-remove').addEventListener('click', function () {
+    api('DELETE', '/api/target-date').then(function () { GO.date = null; renderGoals(); }, function (e) { goalNote(e.message); });
+  });
 
   // ================================================================ 2 Tell Claude
   var TELL = { text: load('tell.text') || '', photo: null };
@@ -593,10 +699,13 @@
   function makeItem(p, i, photoAt) {
     var it = { i: i, p: p, op: p.op, removed: false, editing: false, title: null, at: null, pick: null, touched: false };
     var e = p.entry || {};
-    if (p.op === 'create' && e.kind === 'exercise' && (e.running || e.minutes === null || e.minutes === undefined) && e.counts_as !== 'strength') {
+    if (p.op === 'create' && e.kind === 'exercise' && (e.running || e.minutes === null || e.minutes === undefined) && /walk/i.test(e.title || '')) {
       it.ask = true;
       it.end = e.running ? 'going' : 'unknown';
-      it.pace = e.counts_as === 'aerobic' ? 'brisk' : (e.counts_as === 'dinner_walk' ? null : 'easy');
+      // The pace decides whether the walk counts toward a goal counted in minutes.
+      var links = e.goals || [], linked = links.filter(function (l) { var g = goalById(l.id); return g && g.unit === 'min'; })[0];
+      it.minGoal = linked ? goalById(linked.id) : (APP.goals || []).filter(function (g) { return g.kind === 'more' && g.unit === 'min'; })[0] || null;
+      it.pace = linked ? 'brisk' : (links.length || !it.minGoal ? null : 'easy');
       var guess = minutesBetween(e.at || photoAt || nowStr(), nowStr());
       it.mins = guess >= 1 && guess <= 300 ? String(guess) : '';
       it.minsErr = '';
@@ -622,7 +731,11 @@
         if (it.end === 'going') { out.running = true; out.minutes = null; }
         else if (it.end === 'unknown') { out.running = false; out.minutes = null; }
         else { out.running = false; out.minutes = m; edited = true; if (m && !/\bmin\b/.test(out.title || '')) out.title = (out.title || 'Walk') + ', ' + m + ' min'; }
-        if (it.pace) out.counts_as = it.pace === 'brisk' ? 'aerobic' : 'none';
+        if (it.pace && it.minGoal) {
+          var mg = it.minGoal.id;
+          out.goals = (out.goals || []).filter(function (l) { return l.id !== mg; });
+          if (it.pace === 'brisk') out.goals.push({ id: mg, amount: out.minutes || 0 });
+        }
         if (edited) out.line = exerciseLine(it, out);
       }
     } else {
@@ -634,13 +747,16 @@
   }
 
   function exerciseLine(it, e) {
-    var c = weekCounts(APP.weekEntries), target = aerobicTarget(), m = parseInt(it.mins, 10);
+    var g = it.minGoal, m = parseInt(it.mins, 10);
+    if (!(APP.goals || []).length) return '';
+    var base = g && rowOf(g.id) && inWeek(e.at || nowStr()) ? Number(rowOf(g.id).count) || 0 : 0;
     if (it.end === 'going') return 'A timer starts from the photo\'s time. End it with one tap on Today, or with a second photo when you are back.';
-    if (it.end === 'unknown') return 'Saved as a walk with no minutes. It shows on your week but adds nothing to the aerobic total.';
+    if (it.end === 'unknown') return 'Saved as a walk with no minutes. It shows in your log but adds nothing to ' + (g ? g.name : 'your goals') + '.';
     if (!(m >= 1 && m <= 300)) return 'Enter the minutes and I will count them toward this week.';
-    if (e.counts_as === 'aerobic') return m + ' brisk minutes brings this week to ' + (c.aerobic + m) + ' of ' + target + ' aerobic minutes.';
-    if (e.counts_as === 'dinner_walk') return 'The dinner walk for ' + WD_LONG[parseAt(e.at).getDay()] + '.';
-    return 'Easy walks help after meals, but only brisk minutes count toward the aerobic goal. This week stays at ' + c.aerobic + ' of ' + target + '.';
+    if (g && it.pace === 'brisk') return m + ' brisk minutes brings ' + g.name + ' to ' + fmtNum(base + m) + ' of ' + fmtNum(g.target) + ' for the week.';
+    if (g && it.pace === 'easy') return 'Your ' + g.name + ' goal counts brisk walks only, so it stays at ' + fmtNum(base) + ' of ' + fmtNum(g.target) + '.';
+    var names = (e.goals || []).map(function (l) { var x = goalById(l.id); return x ? x.name : null; }).filter(Boolean);
+    return names.length ? names.join(' and ') + ' for ' + WD_LONG[parseAt(e.at || nowStr()).getDay()] + '.' : '';
   }
 
   // "Was: 15 min." for a correction.
@@ -650,7 +766,6 @@
     if (before.pounds !== after.pounds && before.kind === 'weight') return 'Was: ' + before.pounds.toFixed(1) + ' lb.';
     if (before.title !== after.title) return 'Was: ' + before.title + '.';
     if (before.at !== after.at) return 'Was: ' + whenText(before.at) + '.';
-    if (JSON.stringify(before.tags || []) !== JSON.stringify(after.tags || [])) return 'Was: ' + ((before.tags || []).map(function (t) { return TAG_TEXT[t] || t; }).join(', ') || 'no tags') + '.';
     return '';
   }
 
@@ -757,21 +872,20 @@
 
   // The chip of a walk from a photo: what it adds to this week, as the user answers.
   function askChips(it, e) {
-    var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
+    var m = parseInt(it.mins, 10), g = it.minGoal;
     if (it.end === 'going') return [chip('Timer running since ' + clock(e.at), 'plain')];
     if (it.end === 'unknown') return [chip('No duration', 'plain')];
     if (!(m >= 1 && m <= 300)) return [chip('Minutes needed', 'plain')];
-    if (e.counts_as === 'aerobic') return [chip('Aerobic ' + (c.aerobic + (inWeek(e.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
-    if (e.counts_as === 'dinner_walk') return [chip('Dinner walk', 'on')];
+    if (g && it.pace === 'brisk') return [linkChip(fillLink({ id: g.id, amount: m }, e.at))];
+    if (it.pace === null && (e.goals || []).length) return entryChips(e);
     return [chip('Easy walk, ' + m + ' min', 'plain')];
   }
 
-  // Chips of a proposal, with this week's counts as they would be after Save.
+  // Chips of a proposal: its links, with this week's totals as they would be after Save.
   function previewChips(it, e) {
-    if (!inWeek(e.at || nowStr())) return entryChips(e, null);
-    var others = APP.weekEntries.filter(function (x) { return !(it.op === 'update' && x.id === it.p.id); });
-    var me = Object.assign({ id: 1e9, at: e.at || nowStr() }, e);
-    return entryChips(me, weekCounts(others.concat([me]), me));
+    var links = e.goals || [];
+    if (it.op === 'update' && !(it.p.patch || {}).goals) links = (it.p.entry && it.p.entry.goals) || [];
+    return entryChips({ kind: e.kind, at: e.at || nowStr(), running: e.running, minutes: e.minutes, goals: links });
   }
 
   function savePayload(items) {
@@ -801,14 +915,9 @@
   }
 
   function refreshWeek() {
-    return api('GET', '/api/week').then(function (w) {
-      APP.week = w;
-      return api('GET', '/api/entries?from=' + w.week_start + '&to=' + addDays(w.week_start, 6)).then(function (r) { APP.weekEntries = r.entries || []; });
+    return Promise.all([api('GET', '/api/week'), api('GET', '/api/goals')]).then(function (r) {
+      APP.week = r[0]; APP.goals = r[1].goals || [];
     }).catch(function () { /* the chips just show less */ });
-  }
-  function ensurePlan() {
-    if (APP.plan) return Promise.resolve();
-    return api('GET', '/api/plan').then(function (p) { APP.plan = p; }).catch(function () {});
   }
 
   // ================================================================ 3 Review
@@ -830,7 +939,7 @@
     rv.phase = 'loading'; rv.error = null;
     rv.ctrl = window.AbortController ? new AbortController() : null;
     renderReview();
-    Promise.all([api('POST', '/api/propose', { text: rv.text, now: nowStr() }, rv.ctrl && rv.ctrl.signal), refreshWeek(), ensurePlan()]).then(function (res) {
+    Promise.all([api('POST', '/api/propose', { text: rv.text, now: nowStr() }, rv.ctrl && rv.ctrl.signal), refreshWeek()]).then(function (res) {
       if (RV !== rv) return;
       var out = res[0];
       rv.result = out;
@@ -850,7 +959,7 @@
     if (n) parts.push(numWord(n) + (n === 1 ? ' new entry' : ' new entries'));
     if (u) parts.push(numWord(u) + (u === 1 ? ' correction' : ' corrections'));
     var s = 'Claude found ' + (parts.join(' and ') || 'nothing') + '. Nothing is saved yet.';
-    if (dropped) s += ' ' + cap(numWord(dropped)) + (dropped === 1 ? ' more broke a rule of the plan and was' : ' more broke a rule of the plan and were') + ' left out.';
+    if (dropped) s += ' ' + cap(numWord(dropped)) + (dropped === 1 ? ' more broke a rule and was' : ' more broke a rule and were') + ' left out.';
     return s;
   }
   function changesNoun(n) { return n === 1 ? '1 change' : n + ' changes'; }
@@ -1008,7 +1117,7 @@
     if (location.hash !== '#photo') go('photo'); else renderPhoto();
     var body = { photo: ph.b64, photo_time: ph.photoAt, now: nowStr() };
     if (ph.text) body.text = ph.text;
-    Promise.all([api('POST', '/api/propose', body, ph.ctrl && ph.ctrl.signal), refreshWeek(), ensurePlan()]).then(function (res) {
+    Promise.all([api('POST', '/api/propose', body, ph.ctrl && ph.ctrl.signal), refreshWeek()]).then(function (res) {
       if (PH !== ph) return;
       var out = res[0];
       ph.result = out;
@@ -1063,7 +1172,7 @@
       var timer = kept.length === 1 && kept[0].ask && kept[0].end === 'going';
       $('ph-save').disabled = kept.length === 0;
       $('ph-save').textContent = kept.length === 0 ? 'Nothing to save' : (timer ? 'Start timer' : (kept.length === 1 ? 'Save' : 'Save ' + kept.length + ' entries'));
-      if (res.dropped) $('ph-err').textContent = cap(numWord(res.dropped)) + ' more proposal' + (res.dropped === 1 ? ' broke a rule of the plan and was' : 's broke a rule of the plan and were') + ' left out.';
+      if (res.dropped) $('ph-err').textContent = cap(numWord(res.dropped)) + ' more proposal' + (res.dropped === 1 ? ' broke a rule and was' : 's broke a rule and were') + ' left out.';
       show($('ph-err'), !!res.dropped);
     }
   }
@@ -1094,20 +1203,21 @@
       return refreshWeek().then(function () {
         btn.disabled = false;
         ph.phase = 'saved';
-        var first = ph.saved[0] || {}, c = weekCounts(APP.weekEntries), title = 'Saved ' + plural(ph.saved.length, 'entry', 'entries'), note;
+        var first = ph.saved[0] || {}, title = 'Saved ' + plural(ph.saved.length, 'entry', 'entries'), note;
+        var it0 = ph.items.filter(function (x) { return !x.removed; })[0] || {};
+        var linked = []; ph.saved.forEach(function (e) { (e.goals || []).forEach(function (l) { if (l.kind === 'more') linked.push(l); }); });
         if (ph.saved.length === 1 && first.kind === 'exercise' && first.running) {
           title = 'Timer started at ' + clock(first.at);
           note = 'The walk shows on Today with a running clock. The photo itself was not kept.';
         } else if (ph.saved.length === 1 && first.kind === 'exercise' && first.minutes === null) {
           note = 'Logged without a duration. You can add the minutes later from Today.';
-        } else if (ph.saved.length === 1 && first.kind === 'exercise' && first.counts_as === 'aerobic') {
-          note = 'Aerobic is now ' + c.aerobic + ' of ' + aerobicTarget() + ' minutes for the week. The photo itself was not kept.';
-        } else if (ph.saved.length === 1 && first.kind === 'exercise' && first.counts_as === 'none') {
-          note = 'Logged as an easy walk. Aerobic minutes are unchanged.';
-        } else if (ph.saved.some(function (e) { return e.kind === 'meal' && (e.tags || []).indexOf('fatty_fish') >= 0; })) {
-          note = 'Fatty fish is now ' + c.fish + ' of 2 for the week. The photo itself was not kept.';
+        } else if (ph.saved.length === 1 && first.kind === 'exercise' && it0.pace === 'easy' && it0.minGoal) {
+          note = 'Logged as an easy walk. ' + it0.minGoal.name + ' is unchanged.';
+        } else if (linked.length) {
+          var l = linked[0];
+          note = l.name + ' is now ' + fmtNum(l.week_total) + ' of ' + fmtNum(l.target) + (l.unit === 'min' ? ' minutes' : '') + ' for the week. The photo itself was not kept.';
         } else {
-          note = 'Your week is updated. The photo itself was not kept.';
+          note = ((APP.goals || []).length ? 'Your week is updated. ' : '') + 'The photo itself was not kept.';
         }
         $('ph-saved-h').textContent = title;
         $('ph-saved-note').textContent = note;
@@ -1281,39 +1391,34 @@
 
   ENTER.reminders = function () { loadReminders(); };
 
+  function rmNote(text) { $('rm-list-note').textContent = text || ''; show($('rm-list-note'), !!text); }
   function loadReminders() {
-    return api('GET', '/api/reminders').then(function (r) {
-      var plan = clear($('rm-plan')), own = clear($('rm-own'));
-      var all = r.reminders || [], mine = all.filter(function (x) { return x.own; });
-      all.filter(function (x) { return !x.own; }).forEach(function (x) { plan.appendChild(reminderRow(x)); });
+    return Promise.all([api('GET', '/api/reminders'), api('GET', '/api/reminders/ideas')]).then(function (res) {
+      var own = clear($('rm-own')), ideas = clear($('rm-ideas'));
+      var mine = res[0].reminders || [], list = res[1].ideas || [];
       mine.forEach(function (x) {
         own.appendChild(h('li', null, [
           h('div', { class: 'grow col g2' }, [h('span', { class: 't', text: x.title }), h('span', { class: 'w', text: daysText(x.days) + ', ' + clockHM(x.time) })]),
           h('button', { class: 'b btn s secondary', type: 'button', 'aria-label': 'Delete reminder: ' + x.title, text: 'Delete', onclick: function () {
-            api('DELETE', '/api/reminders/' + x.id).then(function () { $('rm-note').textContent = 'Deleted.'; loadReminders(); }, function (e) { $('rm-note').textContent = e.message; });
+            api('DELETE', '/api/reminders/' + x.id).then(function () { rmNote('Deleted ' + x.title + '.'); loadReminders(); }, function (e) { rmNote(e.message); });
           } })
         ]));
       });
       show($('rm-none'), mine.length === 0);
-    }, function (e) { $('rm-note').textContent = e.message; });
-  }
-
-  function reminderRow(x) {
-    var onText = h('span', { class: 'onoff', 'aria-hidden': 'true', text: x.enabled ? 'On' : 'Off' });
-    var box = h('input', { type: 'checkbox', role: 'switch', 'aria-label': x.title + ' reminder', checked: !!x.enabled });
-    box.addEventListener('change', function () {
-      var want = box.checked;
-      onText.textContent = want ? 'On' : 'Off';
-      api('PATCH', '/api/reminders/' + x.id, { enabled: want }).then(function (r) { x.enabled = r.enabled; }, function (e) {
-        box.checked = !want; onText.textContent = !want ? 'On' : 'Off';
-        var note = $('rm-note'); if (note) note.textContent = e.message;
+      list.forEach(function (i) {
+        ideas.appendChild(h('li', null, [
+          h('div', { class: 'grow col g2' }, [h('span', { class: 't', text: i.title }), h('span', { class: 'w', text: daysText(i.days) + ', ' + clockHM(i.time) }),
+            h('span', { class: 'w', text: 'For your goal ' + i.goal })]),
+          h('button', { class: 'b btn s add', type: 'button', disabled: !!i.added, 'aria-label': i.added ? i.title + ' is in your reminders' : 'Add reminder: ' + i.title,
+            text: i.added ? 'Added' : 'Add', onclick: function () {
+              api('POST', '/api/reminders', { goal_id: i.goal_id }).then(function (r) {
+                rmNote('Added ' + r.title + '. It shows on Today at ' + clockHM(r.time) + '.'); loadReminders();
+              }, function (e) { rmNote(e.message); });
+            } })
+        ]));
       });
-    });
-    return h('li', null, [
-      h('div', { class: 'grow col g2' }, [h('span', { class: 't', text: x.title }), h('span', { class: 'w', text: daysText(x.days) + ', ' + clockHM(x.time) })]),
-      onText,
-      h('label', { class: 'sw' }, [box, h('span')])
-    ]);
+      show($('rm-ideas-card'), list.length > 0);
+    }, function (e) { rmNote(e.message); });
   }
 
   function rmCanAdd() { $('rm-add').disabled = $('what').value.trim() === '' || $('at').value === ''; }
@@ -1328,29 +1433,34 @@
     var days = { every: [0, 1, 2, 3, 4, 5, 6], weekdays: [0, 1, 2, 3, 4], weekends: [5, 6] }[which];
     api('POST', '/api/reminders', { title: title, time: time.slice(0, 5), days: days }).then(function () {
       $('what').value = ''; rmCanAdd();
-      $('rm-note').textContent = 'Added. It will show on Today at ' + clockHM(time.slice(0, 5)) + '.';
+      $('rm-note').textContent = 'Added. It shows on Today at ' + clockHM(time.slice(0, 5)) + '.';
       loadReminders();
     }, function (err) { $('rm-note').textContent = err.message; });
   });
 
   // ================================================================ Log by hand, and edit an entry
   var MN = { id: null, entry: null };
-  (function buildManual() {
-    function group(el, name, opts, type) {
-      opts.forEach(function (o) {
-        el.appendChild(h('label', { class: 'r' }, [h('input', { type: type || 'radio', name: name, value: o[0], checked: !!o[2] }), h('span', { text: o[1] })]));
-      });
-    }
-    group($('mn-sugar'), 'mn-sugar', [['added_sugar:none', 'None'], ['added_sugar:some', 'Some'], ['added_sugar:high', 'High'], ['', 'Not sure', true]]);
-    group($('mn-carbs'), 'mn-carbs', [['refined_carbs:minimal', 'Minimal'], ['refined_carbs:small', 'Small'], ['refined_carbs:large', 'Large'], ['', 'Not sure', true]]);
-    group($('mn-other'), 'mn-other', [['whole_grain', 'Whole grain'], ['fatty_fish', 'Fatty fish'], ['alcohol', 'Alcohol'], ['fried_food', 'Fried food'], ['late_meal', 'Late meal']], 'checkbox');
-    group($('mn-counts'), 'mn-counts', [['aerobic', 'Aerobic, brisk', true], ['strength', 'Strength'], ['dinner_walk', 'Dinner walk'], ['none', 'Other']]);
-  })();
+  function mnGoals(e) {
+    // One row for each goal to do more or less of: a box to tick, and the amount in the goal's unit.
+    var box = clear($('mn-goals')), list = (APP.goals || []).filter(function (g) { return g.kind !== 'number'; });
+    var have = {};
+    ((e && e.goals) || []).forEach(function (l) { have[l.id] = l.amount; });
+    list.forEach(function (g) {
+      var cid = 'mn-g-' + g.id, aid = 'mn-ga-' + g.id;
+      var on = have[g.id] !== undefined;
+      box.appendChild(h('div', { class: 'link-row' }, [
+        h('label', { class: 'r grow' }, [h('input', { type: 'checkbox', id: cid, name: 'mn-goal', value: String(g.id), checked: on }), h('span', { text: g.name })]),
+        h('input', { id: aid, class: 'input', type: 'number', min: '0', max: '10000', step: '0.1', inputmode: 'decimal', 'aria-label': 'Amount for ' + g.name + ', in ' + g.unit, value: on ? fmtNum(have[g.id]) : '1' }),
+        h('span', { class: 'small', text: g.unit })
+      ]));
+    });
+    MN.goalCount = list.length;
+  }
   function mnVal(name) { var el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; }
   function mnSet(name, value) { Array.prototype.forEach.call(document.querySelectorAll('input[name="' + name + '"]'), function (el) { el.checked = el.value === value; }); }
   function mnKind() {
     var k = mnVal('mn-kind');
-    show($('mn-food'), k === 'meal' || k === 'drink');
+    show($('mn-goals-f'), k !== 'weight' && MN.goalCount > 0);
     show($('mn-move'), k === 'exercise');
     show($('mn-weight'), k === 'weight');
     show($('mn-title-f'), k !== 'weight');
@@ -1368,22 +1478,22 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[name="mn-kind"]'), function (el) { el.disabled = !!id; });
     if (!id) {
       $('mn-form').reset();
-      mnSet('mn-kind', 'meal'); mnSet('mn-sugar', ''); mnSet('mn-carbs', ''); mnSet('mn-counts', 'aerobic'); mnSet('mn-dur', 'minutes');
+      mnSet('mn-kind', 'meal'); mnSet('mn-dur', 'minutes');
       $('mn-at').value = nowStr();
+      mnGoals(null);
       mnKind();
+      api('GET', '/api/goals').then(function (r) { APP.goals = r.goals || []; mnGoals(null); mnKind(); }, function () {});
       return;
     }
-    api('GET', '/api/entries/' + id).then(function (e) {
+    Promise.all([api('GET', '/api/entries/' + id), api('GET', '/api/goals')]).then(function (res) {
+      var e = res[0];
+      APP.goals = res[1].goals || [];
       MN.entry = e;
+      mnGoals(e);
       mnSet('mn-kind', e.kind);
       $('mn-title').value = e.title || '';
       $('mn-at').value = e.at;
       $('mn-line').value = e.line || '';
-      var tags = e.tags || [];
-      mnSet('mn-sugar', tags.filter(function (t) { return t.indexOf('added_sugar:') === 0; })[0] || '');
-      mnSet('mn-carbs', tags.filter(function (t) { return t.indexOf('refined_carbs:') === 0; })[0] || '');
-      Array.prototype.forEach.call(document.querySelectorAll('input[name="mn-other"]'), function (el) { el.checked = tags.indexOf(el.value) >= 0; });
-      mnSet('mn-counts', e.counts_as || 'none');
       mnSet('mn-dur', e.running ? 'running' : (e.minutes ? 'minutes' : 'none'));
       $('mn-min').value = e.minutes || '';
       $('mn-lb').value = e.pounds ? e.pounds.toFixed(1) : '';
@@ -1398,11 +1508,14 @@
     var f = { at: $('mn-at').value.slice(0, 16), line: $('mn-line').value.trim() };
     if (!MN.id) { f.kind = kind; f.source = 'typed'; }
     if (kind !== 'weight') f.title = $('mn-title').value.trim();
-    if (kind === 'meal' || kind === 'drink') {
-      f.tags = [mnVal('mn-sugar'), mnVal('mn-carbs')].filter(Boolean);
-      Array.prototype.forEach.call(document.querySelectorAll('input[name="mn-other"]:checked'), function (el) { f.tags.push(el.value); });
-    } else if (kind === 'exercise') {
-      f.counts_as = mnVal('mn-counts');
+    if (kind !== 'weight') {
+      f.goals = [];
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="mn-goal"]:checked'), function (el) {
+        var a = parseFloat(($('mn-ga-' + el.value) || {}).value);
+        f.goals.push({ id: parseInt(el.value, 10), amount: a >= 0 ? a : 1 });
+      });
+    }
+    if (kind === 'exercise') {
       var dur = mnVal('mn-dur');
       f.running = dur === 'running';
       if (dur === 'minutes') {
