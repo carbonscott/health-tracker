@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reminders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.b:disabled{background:#E3E7E2!important;color:#5A6761!important;border-color:#E3E7E2!important;cursor:not-allowed;filter:none;transform:none}
+.r{position:relative;display:flex}
+.r input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.r span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #7F8B85;border-radius:22px;background:#FFFFFF;font-size:14px;font-weight:600;transition:background .12s ease}
+.r input:hover+span{background:#ECEFEA}
+.r input:checked+span{background:#14211C;border-color:#14211C;color:#FFFFFF}
+.r input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+.sw{position:relative;display:flex;align-items:center;flex:none;min-height:44px}
+.sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.sw span{position:relative;width:52px;height:32px;box-sizing:border-box;border-radius:16px;border:2px solid #7F8B85;background:#FFFFFF;transition:background .12s ease}
+.sw span::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#5A6761;transition:transform .12s ease}
+.sw input:checked+span{background:#0B5D6B;border-color:#0B5D6B}
+.sw input:checked+span::after{transform:translateX(20px);background:#FFFFFF}
+.sw input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 640px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 8px">
+<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Reminders</h1>
+</header>
+
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">A reminder shows at the top of Today when it is due. The first set comes from your plan. Switch any of them off, and add your own below.</p>
+
+<section aria-labelledby="plan-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px 16px 12px; display: flex; flex-direction: column">
+<h2 id="plan-h" style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">From your plan</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{ defaults }}" as="r" hint-placeholder-count="6">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #ECEFEA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 21px; font-weight: 600; text-wrap: pretty">{{ r.title }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">{{ r.when }}</span>
+</div>
+<span aria-hidden="true" style="width: 24px; font-size: 13px; line-height: 18px; color: #4A5852; text-align: right">{{ r.onText }}</span>
+<label class="sw"><input type="checkbox" role="switch" aria-label="{{ r.label }}" checked="{{ r.on }}" onChange="{{ r.toggle }}"><span></span></label>
+</li>
+</sc-for>
+</ul>
+<p style="margin: 0; padding-top: 10px; border-top: 1px solid #ECEFEA; font-size: 13px; line-height: 19px; color: #4A5852; text-wrap: pretty">Minutes and rounds follow your plan week: these step up to the full schedule in week 3.</p>
+</section>
+
+<section aria-labelledby="own-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px 16px 12px; display: flex; flex-direction: column">
+<h2 id="own-h" style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Your own</h2>
+<sc-if value="{{ noneOwn }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 10px 0; border-top: 1px solid #ECEFEA; font-size: 14px; line-height: 20px; color: #4A5852">None yet. Add one with the form below.</p>
+</sc-if>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{ mine }}" as="r" hint-placeholder-count="1">
+<li style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #ECEFEA">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 21px; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere">{{ r.title }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">{{ r.when }}</span>
+</div>
+<button class="b" onClick="{{ r.remove }}" aria-label="{{ r.label }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Delete</button>
+</li>
+</sc-for>
+</ul>
+</section>
+
+<section aria-labelledby="add-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="add-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Add a reminder</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="what" style="font-size: 14px; line-height: 20px; font-weight: 600">Remind me to</label>
+<input id="what" type="text" value="{{ what }}" onChange="{{ setWhat }}" placeholder="Fill the water bottle before work" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="at" style="font-size: 14px; line-height: 20px; font-weight: 600">Time</label>
+<input id="at" type="time" value="{{ at }}" onChange="{{ setAt }}" style="width: 160px; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">Days</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ dayOpts }}" as="o" hint-placeholder-count="3">
+<label class="r"><input type="radio" name="days" value="{{ o.id }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+<button class="b" onClick="{{ add }}" disabled="{{ cannotAdd }}" style="min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Add reminder</button>
+<p role="status" style="margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: #4A5852">{{ note }}</p>
+</section>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1360}}'>
+class Component extends DCLogic {
+  state = {
+    off: { weigh: true },
+    mine: [{ id: 1, title: 'Unsweetened tea instead of milk tea', at: '15:00', days: 'weekdays' }],
+    next: 2, what: '', at: '08:00', days: 'every', note: ''
+  };
+
+  clock(t) {
+    var p = t.split(':'), h = parseInt(p[0], 10), m = p[1];
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + m + ' ' + ap;
+  }
+
+  renderVals() {
+    var self = this, s = this.state;
+    var DAYS = { every: 'Every day', weekdays: 'Weekdays', weekends: 'Weekends' };
+    var plan = [
+      ['walk', 'After-dinner walk, 10 to 15 min', 'Every day, 7:30 PM'],
+      ['aerobic', 'Brisk walk or cycling, 20 min', 'Mon, Wed and Sun, 5:30 PM'],
+      ['strength', 'Strength circuit, one round', 'Tue and Fri, 6:00 PM'],
+      ['long', 'Longer aerobic session, 45 min', 'Sat, 9:00 AM'],
+      ['fish', 'Fatty fish, 2 servings a week', 'Wed and Sat, 11:30 AM'],
+      ['weigh', 'Weigh in', 'Every day, 7:00 AM']
+    ];
+    return {
+      defaults: plan.map(function (p) {
+        var on = !s.off[p[0]];
+        return {
+          title: p[1], when: p[2], on: on, onText: on ? 'On' : 'Off', label: p[1] + ' reminder',
+          toggle: function () { var o = Object.assign({}, self.state.off); o[p[0]] = on; self.setState({ off: o }); }
+        };
+      }),
+      mine: s.mine.map(function (r) {
+        return {
+          title: r.title, when: DAYS[r.days] + ', ' + self.clock(r.at), label: 'Delete reminder: ' + r.title,
+          remove: function () { self.setState({ mine: self.state.mine.filter(function (x) { return x.id !== r.id; }), note: 'Deleted.' }); }
+        };
+      }),
+      noneOwn: s.mine.length === 0,
+      what: s.what, at: s.at, note: s.note,
+      cannotAdd: s.what.trim() === '' || s.at === '',
+      setWhat: function (e) { self.setState({ what: e.target.value, note: '' }); },
+      setAt: function (e) { self.setState({ at: e.target.value, note: '' }); },
+      dayOpts: ['every', 'weekdays', 'weekends'].map(function (id) {
+        return { id: id, label: DAYS[id], on: s.days === id, pick: function () { self.setState({ days: id }); } };
+      }),
+      add: function () {
+        var st = self.state, t = st.what.trim();
+        if (!t || !st.at) return;
+        self.setState({
+          mine: st.mine.concat([{ id: st.next, title: t, at: st.at, days: st.days }]),
+          next: st.next + 1, what: '', note: 'Added. It will show on Today at ' + self.clock(st.at) + '.'
+        });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

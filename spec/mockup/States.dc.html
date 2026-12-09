@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty, loading and error states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.b:disabled{background:#E3E7E2!important;color:#5A6761!important;border-color:#E3E7E2!important;cursor:not-allowed;filter:none;transform:none}
+.r{position:relative;display:flex}
+.r input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.r span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #7F8B85;border-radius:22px;background:#FFFFFF;font-size:14px;font-weight:600;transition:background .12s ease}
+.r input:hover+span{background:#ECEFEA}
+.r input:checked+span{background:#14211C;border-color:#14211C;color:#FFFFFF}
+.r input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+@keyframes sh{0%,100%{opacity:.5}50%{opacity:1}}
+.sk{animation:sh 1.2s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp{animation:spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 1100px; margin: 0 auto; padding: 20px 16px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em">When there is nothing, a wait, or a failure</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">Each card is the message as it appears in place on its screen.</p>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start">
+
+<section aria-labelledby="st1" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">First run, question 2 of 6</p>
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend id="st1" style="padding: 0; margin-bottom: 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">What do you drink on a typical day?</legend>
+<p style="margin: 0 0 10px; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Pick all that apply. Drinks are the first thing your plan looks at.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ drinks }}" as="d" hint-placeholder-count="6">
+<label class="r"><input type="checkbox" checked="{{ d.on }}" onChange="{{ d.toggle }}"><span>{{ d.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px">
+<button class="b" disabled="{{ noDrinks }}" style="flex: 2 1 120px; min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Next</button>
+<button class="b" style="flex: 1 1 120px; min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Skip for now</button>
+</div>
+</section>
+
+<section aria-labelledby="st2" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Empty day</p>
+<h2 id="st2" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Nothing logged yet today</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Thursday is a rest day on your plan, or an easy walk. Start with breakfast: type it, dictate it or snap it.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px">
+<a class="b" href="Tell.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Type or dictate</a>
+<a class="b" href="Photo.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; box-sizing: border-box; border-radius: 10px; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Photo</a>
+</div>
+</section>
+
+<section aria-labelledby="st3" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Loading, then slow</p>
+<div style="display: flex; align-items: center; gap: 10px">
+<span class="sp" aria-hidden="true" style="width: 18px; height: 18px; box-sizing: border-box; flex: none; border-radius: 9px; border: 3px solid #B4C9CC; border-top-color: #0B5D6B"></span>
+<h2 id="st3" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Claude is reading your photo</h2>
+</div>
+<div class="sk" aria-hidden="true" style="height: 72px; border-radius: 10px; background: #E0E5DF"></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">After 12 seconds the line changes to: "Taking longer than usual. It stops by itself at 45 seconds."</p>
+<button class="b" style="min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Cancel</button>
+</section>
+
+<section aria-labelledby="st4" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Error: nothing to log</p>
+<div style="display: flex; align-items: center; gap: 10px; color: #8A4B0A">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st4" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">I found nothing to log in that</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">You wrote "ok done". Tell me what you ate, drank or did, such as "oatmeal with walnuts at 8".</p>
+<a class="b" href="Tell.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Edit words</a>
+</section>
+
+<section aria-labelledby="st5" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Error: usage limit</p>
+<div style="display: flex; align-items: center; gap: 10px; color: #A3271C">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st5" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Claude's usage limit is reached</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">It resets at 9:00 PM. Until then, entries you add by hand still save, and your words stay in the box.</p>
+<button class="b" style="min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Log by hand</button>
+</section>
+
+<section aria-labelledby="st6" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Error: photo unreadable</p>
+<div style="display: flex; align-items: center; gap: 10px; color: #8A4B0A">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st6" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">I can't tell what this photo shows</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">It is dark and out of focus, so I proposed nothing. Retake it, or add a few words such as "beef noodle soup, large bowl".</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="b" href="Photo.dc.html" style="flex: 1 1 120px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Retake</a>
+<a class="b" href="Tell.dc.html" style="flex: 1 1 120px; min-height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; box-sizing: border-box; border-radius: 10px; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Add words</a>
+</div>
+</section>
+
+<section aria-labelledby="st7" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Error: Claude signed out</p>
+<div style="display: flex; align-items: center; gap: 10px; color: #A3271C">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st7" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Claude is signed out on the server</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Tell Claude, Photo and Ask are paused. Entries you add by hand still save. To fix it, run this on the VM:</p>
+<code style="padding: 10px 12px; border-radius: 8px; background: #14211C; color: #FFFFFF; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 14px; line-height: 20px">claude auth login</code>
+<button class="b" style="min-height: 48px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Log by hand</button>
+</section>
+
+<section aria-labelledby="st8" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Error: no connection</p>
+<div style="display: flex; align-items: center; gap: 10px; color: #A3271C">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></svg>
+<h2 id="st8" style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">No connection, nothing was sent</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Your words are still in the box. Send stays off until the phone is back online.</p>
+<button class="b" disabled="{{ yes }}" style="min-height: 48px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Send to Claude</button>
+</section>
+
+</div>
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1340}}'>
+class Component extends DCLogic {
+  state = { water: true, tea: true, soda: false, juice: false, milktea: true, alcohol: false };
+
+  renderVals() {
+    var self = this, s = this.state;
+    var list = [
+      ['water', 'Water'], ['tea', 'Coffee or tea, unsweetened'], ['milktea', 'Milk tea or sweet coffee'],
+      ['soda', 'Soda'], ['juice', 'Juice'], ['alcohol', 'Beer, wine or spirits']
+    ];
+    var any = false;
+    var drinks = list.map(function (d) {
+      if (s[d[0]]) any = true;
+      return { label: d[1], on: !!s[d[0]], toggle: function () { var n = {}; n[d[0]] = !self.state[d[0]]; self.setState(n); } };
+    });
+    return { drinks: drinks, noDrinks: !any, yes: true };
+  }
+}
+</script>
+</body>
+</html>

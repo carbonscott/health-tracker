@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review what Claude proposes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.b:disabled{background:#E3E7E2!important;color:#5A6761!important;border-color:#E3E7E2!important;cursor:not-allowed;filter:none;transform:none}
+@keyframes sh{0%,100%{opacity:.5}50%{opacity:1}}
+.sk{animation:sh 1.2s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp{animation:spin .8s linear infinite}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 8px">
+<a class="b" href="Tell.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Edit words</a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Review</h1>
+</header>
+
+<section aria-label="What you wrote" style="padding: 12px 16px; border-radius: 14px; background: #E6EAE4; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4A5852">You wrote, 3:12 PM</p>
+<p style="margin: 0; font-size: 14px; line-height: 21px; text-wrap: pretty">Just had a milk tea with boba, the 16 oz. I forgot to log breakfast: two eggs, whole-grain toast and black coffee, around 7:30. And Monday's walk was 18 minutes, not 15.</p>
+</section>
+
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div role="status" style="display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 20px; font-weight: 600">
+<span class="sp" aria-hidden="true" style="width: 18px; height: 18px; box-sizing: border-box; flex: none; border-radius: 9px; border: 3px solid #B4C9CC; border-top-color: #0B5D6B"></span>
+<span>Claude is reading your words. Usually about 5 seconds.</span>
+</div>
+<div class="sk" aria-hidden="true" style="height: 148px; border-radius: 14px; background: #E0E5DF"></div>
+<div class="sk" aria-hidden="true" style="height: 148px; border-radius: 14px; background: #E0E5DF; animation-delay: .15s"></div>
+<div class="sk" aria-hidden="true" style="height: 148px; border-radius: 14px; background: #E0E5DF; animation-delay: .3s"></div>
+<a class="b" href="Tell.dc.html" style="min-height: 48px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ review }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">Claude found {{ foundText }}. Nothing is saved yet.</p>
+<sc-for list="{{ cards }}" as="c" hint-placeholder-count="3">
+<article style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ c.kept }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+<span style="padding: 3px 8px; border-radius: 6px; background: {{ c.pillBg }}; color: {{ c.pillFg }}; font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase">{{ c.kind }}</span>
+<span style="flex: 1"></span>
+<button class="b" onClick="{{ c.edit }}" aria-label="{{ c.editLabel }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">{{ c.editText }}</button>
+<button class="b" onClick="{{ c.remove }}" aria-label="{{ c.removeLabel }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Remove</button>
+</div>
+<sc-if value="{{ c.reading }}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 0; font-size: 17px; line-height: 23px; font-weight: 600; text-wrap: pretty">{{ c.title }}</h2>
+</sc-if>
+<sc-if value="{{ c.editing }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="{{ c.inputId }}" style="font-size: 14px; line-height: 20px; font-weight: 600">What it was</label>
+<input id="{{ c.inputId }}" type="text" value="{{ c.title }}" onChange="{{ c.setTitle }}" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+</div>
+</sc-if>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; font-variant-numeric: tabular-nums">{{ c.when }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ c.tags }}" as="t" hint-placeholder-count="2">
+<span style="padding: 2px 7px; border-radius: 6px; border: 1px solid {{ t.bd }}; background: {{ t.bg }}; color: {{ t.fg }}; font-size: 13px; line-height: 18px; font-weight: 600">{{ t.t }}</span>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; text-wrap: pretty">{{ c.line }}</p>
+<p style="margin: 0; padding-top: 8px; border-top: 1px solid #ECEFEA; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Why: {{ c.why }}</p>
+</sc-if>
+<sc-if value="{{ c.removed }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 44px">
+<p style="flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">Removed: {{ c.title }}</p>
+<button class="b" onClick="{{ c.remove }}" style="min-height: 44px; padding: 0 14px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Undo</button>
+</div>
+</sc-if>
+</article>
+</sc-for>
+<a href="Tell.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Add a detail and ask again</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<section role="status" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: #0B5D6B; color: #FFFFFF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">{{ savedText }}</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Your week is updated. Each entry is marked as proposed by Claude, and whether you edited it first.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="b" href="Main.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
+<button class="b" onClick="{{ unsave }}" style="flex: 1 1 100px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Undo</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ review }}" hint-placeholder-val="{{ true }}">
+<div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 16px; background: #F2F4F0; border-top: 1px solid #D9DED8; display: flex; gap: 8px">
+<a class="b" href="Main.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+<button class="b" onClick="{{ save }}" disabled="{{ nothing }}" style="flex: 2 1 0; min-height: 52px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ saveText }}</button>
+</div>
+</sc-if>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1230}}'>
+class Component extends DCLogic {
+  state = { phase: 'reading', removed: {}, editing: '', titles: {} };
+
+  componentDidMount() {
+    var self = this;
+    this.timer = setTimeout(function () { self.setState({ phase: 'review' }); }, 1600);
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+
+  renderVals() {
+    var self = this, s = this.state;
+    var ON = { bg: '#DDEDEE', fg: '#0B5D6B', bd: '#DDEDEE' };
+    var WATCH = { bg: '#FBEBD5', fg: '#8A4B0A', bd: '#8A4B0A' };
+    function tag(t, watch) { var k = watch ? WATCH : ON; return { t: t, bg: k.bg, fg: k.fg, bd: k.bd }; }
+    var base = [
+      { id: 'a', kind: 'New drink', when: 'Today, 3:10 PM', title: 'Milk tea with boba, 16 oz',
+        tags: [tag('Added sugar: high', true)],
+        line: 'First sweet drink this week. Sugary drinks are the first cut on your plan.',
+        why: 'time from "just had", size from "the 16 oz".' },
+      { id: 'b', kind: 'New meal', when: 'Today, 7:35 AM', title: 'Two eggs, whole-grain toast, black coffee',
+        tags: [tag('No added sugar'), tag('Whole grain')],
+        line: 'On plan.',
+        why: 'time from "around 7:30". Change it if that is off.' },
+      { id: 'c', kind: 'Change', when: 'Mon, Dec 7, 6:20 PM. Was: 15 min.', title: 'Brisk walk, 18 min',
+        tags: [tag('Aerobic 18 of 100 min')],
+        line: 'Monday now counts 18 minutes toward this week.',
+        why: 'matched to the only walk logged on Monday.' }
+    ];
+    var kept = 0;
+    var cards = base.map(function (c) {
+      var removed = !!s.removed[c.id], editing = s.editing === c.id;
+      var title = s.titles[c.id] !== undefined ? s.titles[c.id] : c.title;
+      if (!removed) kept += 1;
+      var change = c.kind === 'Change';
+      return {
+        kind: c.kind, when: c.when, title: title, tags: c.tags, line: c.line, why: c.why,
+        pillBg: change ? '#14211C' : '#ECEFEA', pillFg: change ? '#FFFFFF' : '#14211C',
+        kept: !removed, removed: removed, editing: editing, reading: !editing,
+        inputId: 'title-' + c.id,
+        editText: editing ? 'Done' : 'Edit',
+        editLabel: (editing ? 'Finish editing ' : 'Edit ') + title,
+        removeLabel: 'Remove ' + title,
+        edit: function () { self.setState({ editing: editing ? '' : c.id }); },
+        setTitle: function (e) { var t = Object.assign({}, self.state.titles); t[c.id] = e.target.value; self.setState({ titles: t }); },
+        remove: function () { var r = Object.assign({}, self.state.removed); r[c.id] = !removed; self.setState({ removed: r, editing: '' }); }
+      };
+    });
+    var noun = kept === 1 ? '1 change' : kept + ' changes';
+    return {
+      reading: s.phase === 'reading', review: s.phase === 'review', saved: s.phase === 'saved',
+      cards: cards, nothing: kept === 0,
+      foundText: 'two new entries and one correction',
+      saveText: kept === 0 ? 'Nothing to save' : 'Save ' + noun,
+      savedText: 'Saved ' + noun,
+      save: function () { self.setState({ phase: 'saved', editing: '' }); },
+      unsave: function () { self.setState({ phase: 'review' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

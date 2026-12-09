@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>From an exercise photo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.r{position:relative;display:flex}
+.r input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.r span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid #7F8B85;border-radius:22px;background:#FFFFFF;font-size:14px;font-weight:600;transition:background .12s ease}
+.r input:hover+span{background:#ECEFEA}
+.r input:checked+span{background:#14211C;border-color:#14211C;color:#FFFFFF}
+.r input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 560px; min-height: 100vh; margin: 0 auto; padding: 12px 16px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 8px">
+<a class="b" href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 6px; border-radius: 10px; background: #FFFFFF; border: 1px solid #D9DED8; color: #14211C; text-decoration: none; font-size: 14px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">From a photo</h1>
+</header>
+
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px">
+<svg role="img" aria-label="Your photo: a selfie on a tree-lined path, wearing a cap and a jacket" viewBox="0 0 320 200" style="display: block; width: 100%; height: auto; border-radius: 14px">
+<rect width="320" height="200" fill="#CFDDE0"/>
+<rect y="124" width="320" height="76" fill="#AEB8AF"/>
+<path d="M96 200L138 124h40l62 76z" fill="#D9D3C7"/>
+<g stroke="#4B3A2C" stroke-width="6" stroke-linecap="round"><path d="M46 104v34M98 112v20M284 100v40"/></g>
+<g fill="#3F6E4A"><circle cx="46" cy="78" r="36"/><circle cx="98" cy="98" r="22"/><circle cx="284" cy="72" r="40"/></g>
+<path d="M150 200c0-38 24-54 54-54s54 16 54 54z" fill="#0B5D6B"/>
+<circle cx="204" cy="112" r="32" fill="#D8AE8A"/>
+<path d="M172 106a32 32 0 0 1 64 0z" fill="#14211C"/>
+<rect x="166" y="102" width="50" height="9" rx="4.5" fill="#14211C"/>
+</svg>
+<figcaption style="font-size: 13px; line-height: 19px; color: #4A5852; text-wrap: pretty">Taken at 5:23 PM. Read once, then discarded: the photo is never written to disk.</figcaption>
+</figure>
+
+<section aria-label="Claude's reading" style="padding: 12px 16px; border-radius: 14px; background: #E6EAE4; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty">You, out walking on a tree-lined path. A photo tells me that a walk happened and when. It cannot tell me how long or how fast, so I am asking.</p>
+<p style="margin: 0; font-size: 13px; line-height: 18px; color: #4A5852">Claude, 2.9 s</p>
+</section>
+
+<sc-if value="{{ review }}" hint-placeholder-val="{{ true }}">
+<article style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex"><span style="padding: 3px 8px; border-radius: 6px; background: #ECEFEA; color: #14211C; font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase">New exercise</span></div>
+<h2 style="margin: 0; font-size: 17px; line-height: 23px; font-weight: 600">Walk, outdoors</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">Today, from about 5:23 PM (the photo's time)</p>
+
+<fieldset style="margin: 4px 0 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">Is the walk over?</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ ends }}" as="o" hint-placeholder-count="3">
+<label class="r"><input type="radio" name="end" value="{{ o.id }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+
+<sc-if value="{{ ended }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="mins" style="font-size: 14px; line-height: 20px; font-weight: 600">How many minutes?</label>
+<input id="mins" type="number" min="1" max="300" value="{{ mins }}" onChange="{{ setMins }}" aria-describedby="mins-err" style="width: 120px; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+<p id="mins-err" role="alert" style="margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; color: #A3271C">{{ minsErr }}</p>
+</div>
+</sc-if>
+
+<fieldset style="margin: 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 14px; line-height: 20px; font-weight: 600">What pace?</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ paces }}" as="o" hint-placeholder-count="2">
+<label class="r"><input type="radio" name="pace" value="{{ o.id }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+<p style="margin: 8px 0 0; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Brisk means you can talk in full sentences but not sing: about 3 to 4 mph.</p>
+</fieldset>
+
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<span style="padding: 2px 7px; border-radius: 6px; border: 1px solid {{ tag.bd }}; background: {{ tag.bg }}; color: {{ tag.fg }}; font-size: 13px; line-height: 18px; font-weight: 600">{{ tag.t }}</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; text-wrap: pretty">{{ line }}</p>
+<p style="margin: 0; padding-top: 10px; border-top: 1px solid #ECEFEA; font-size: 13px; line-height: 18px; color: #4A5852; text-wrap: pretty">Why: outdoor path, daylight and a jacket; no watch or treadmill display in view. About 85% sure it is a walk.</p>
+</article>
+<a href="Tell.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Add a detail and ask again</a>
+<div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 0 16px; background: #F2F4F0; border-top: 1px solid #D9DED8; display: flex; gap: 8px">
+<a class="b" href="Main.dc.html" style="flex: 1 1 0; min-height: 52px; display: flex; align-items: center; justify-content: center; border: 1px solid #7F8B85; border-radius: 10px; box-sizing: border-box; background: #FFFFFF; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600">Cancel</a>
+<button class="b" onClick="{{ save }}" style="flex: 2 1 0; min-height: 52px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">{{ saveText }}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<section role="status" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span aria-hidden="true" style="width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 18px; background: #0B5D6B; color: #FFFFFF"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>
+<h2 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">{{ savedTitle }}</h2>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">{{ savedNote }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a class="b" href="Main.dc.html" style="flex: 1 1 160px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600">Back to Today</a>
+<button class="b" onClick="{{ unsave }}" style="flex: 1 1 100px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Undo</button>
+</div>
+</section>
+</sc-if>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
+class Component extends DCLogic {
+  state = { end: 'going', pace: 'brisk', mins: '22', minsErr: '', phase: 'review' };
+
+  renderVals() {
+    var self = this, s = this.state;
+    var ON = { bg: '#DDEDEE', fg: '#0B5D6B', bd: '#DDEDEE' };
+    var PLAIN = { bg: '#ECEFEA', fg: '#14211C', bd: '#ECEFEA' };
+    var m = parseInt(s.mins, 10);
+    var okMins = m >= 1 && m <= 300;
+    var brisk = s.pace === 'brisk';
+    var tag, line, savedTitle = 'Saved 1 entry', savedNote;
+    if (s.end === 'going') {
+      tag = { t: 'Timer running since 5:23 PM', tone: PLAIN };
+      line = 'A timer starts from the photo\'s time. End it with one tap on Today, or with a second photo when you are back.';
+      savedTitle = 'Timer started at 5:23 PM';
+      savedNote = 'The walk shows on Today with a running clock. The photo itself was not kept.';
+    } else if (s.end === 'unknown') {
+      tag = { t: 'No duration', tone: PLAIN };
+      line = 'Saved as a walk with no minutes. It shows on your week but adds nothing to the aerobic total.';
+      savedNote = 'Logged without a duration. You can add the minutes later from Today.';
+    } else if (!okMins) {
+      tag = { t: 'Minutes needed', tone: PLAIN };
+      line = 'Enter the minutes and I will count them toward this week.';
+      savedNote = '';
+    } else if (brisk) {
+      tag = { t: 'Aerobic ' + (18 + m) + ' of 100 min', tone: ON };
+      line = m + ' brisk minutes brings this week to ' + (18 + m) + ' of 100 aerobic minutes.';
+      savedNote = 'Aerobic is now ' + (18 + m) + ' of 100 minutes for the week. The photo itself was not kept.';
+    } else {
+      tag = { t: 'Easy walk, ' + m + ' min', tone: PLAIN };
+      line = 'Easy walks help after meals, but only brisk minutes count toward the aerobic goal. This week stays at 18 of 100.';
+      savedNote = 'Logged as an easy walk. Aerobic minutes are unchanged.';
+    }
+    function opt(group, id, label) {
+      return { id: id, label: label, on: s[group] === id, pick: function () { var n = {}; n[group] = id; n.minsErr = ''; self.setState(n); } };
+    }
+    return {
+      review: s.phase === 'review', saved: s.phase === 'saved',
+      ends: [opt('end', 'going', 'Still going'), opt('end', 'ended', 'It ended'), opt('end', 'unknown', 'Don\'t know')],
+      paces: [opt('pace', 'brisk', 'Brisk'), opt('pace', 'easy', 'Easy')],
+      ended: s.end === 'ended', mins: s.mins, minsErr: s.minsErr,
+      setMins: function (e) { self.setState({ mins: e.target.value, minsErr: '' }); },
+      tag: { t: tag.t, bg: tag.tone.bg, fg: tag.tone.fg, bd: tag.tone.bd },
+      line: line, saveText: s.end === 'going' ? 'Start timer' : 'Save',
+      savedTitle: savedTitle, savedNote: savedNote,
+      save: function () {
+        if (self.state.end === 'ended' && !okMins) { self.setState({ minsErr: 'Enter a whole number from 1 to 300.' }); return; }
+        self.setState({ phase: 'saved' });
+      },
+      unsave: function () { self.setState({ phase: 'review' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

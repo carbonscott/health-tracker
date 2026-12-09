@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architecture</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0}
+a{color:#0B5D6B}a:hover{color:#083F49}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 992px; background: #F2F4F0; color: #14211C; font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 18px">
+
+<svg role="img" aria-label="From Your phone to the exe.dev HTTPS proxy" width="95" height="8" viewBox="0 0 95 8" preserveAspectRatio="none" style="position: absolute; left: 296px; top: 236px; width: 95px; height: 8px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 0 4 L 91 4" marker-end="url(#dc-arrow-head-filled-1)"></path></svg>
+<svg role="img" aria-label="From the exe.dev HTTPS proxy to server.py on port 8430" width="95" height="8" viewBox="0 0 95 8" preserveAspectRatio="none" style="position: absolute; left: 592px; top: 236px; width: 95px; height: 8px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 0 4 L 91 4" marker-end="url(#dc-arrow-head-filled-2)"></path></svg>
+<svg role="img" aria-label="From server.py to SQLite, for checked entries" width="95" height="8" viewBox="0 0 95 8" preserveAspectRatio="none" style="position: absolute; left: 920px; top: 236px; width: 95px; height: 8px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 0 4 L 91 4" marker-end="url(#dc-arrow-head-filled-3)"></path></svg>
+
+<svg aria-hidden="true" width="8" height="56" viewBox="0 0 8 56" preserveAspectRatio="none" style="position: absolute; left: 800px; top: 304px; width: 8px; height: 56px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 4 0 L 4 56"></path></svg>
+<svg aria-hidden="true" width="296" height="8" viewBox="0 0 296 8" preserveAspectRatio="none" style="position: absolute; left: 804px; top: 356px; width: 296px; height: 8px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M 0 4 L 296 4"></path></svg>
+<svg role="img" aria-label="From server.py to propose_ai.py, with words or a photo" width="8" height="55" viewBox="0 0 8 55" preserveAspectRatio="none" style="position: absolute; left: 800px; top: 360px; width: 8px; height: 55px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 51" marker-end="url(#dc-arrow-head-filled-5)"></path></svg>
+<svg role="img" aria-label="From server.py to ask_ai.py, with a question" width="8" height="55" viewBox="0 0 8 55" preserveAspectRatio="none" style="position: absolute; left: 1096px; top: 360px; width: 8px; height: 55px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-6" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 51" marker-end="url(#dc-arrow-head-filled-6)"></path></svg>
+
+<svg role="img" aria-label="From propose_ai.py to Claude Code" width="8" height="111" viewBox="0 0 8 111" preserveAspectRatio="none" style="position: absolute; left: 800px; top: 568px; width: 8px; height: 111px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-7" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 107" marker-end="url(#dc-arrow-head-filled-7)"></path></svg>
+<svg role="img" aria-label="From ask_ai.py to Claude Code" width="8" height="111" viewBox="0 0 8 111" preserveAspectRatio="none" style="position: absolute; left: 1096px; top: 568px; width: 8px; height: 111px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-8" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 107" marker-end="url(#dc-arrow-head-filled-8)"></path></svg>
+<svg role="img" aria-label="From Claude Code to Anthropic, over HTTPS" width="63" height="8" viewBox="0 0 63 8" preserveAspectRatio="none" style="position: absolute; left: 625px; top: 740px; width: 63px; height: 8px; overflow: visible; fill: none; stroke: #5A6761; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="dc-arrow-head-filled-9" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#5A6761" stroke="none" style="stroke: none; fill: #5A6761; fill: context-stroke"/></marker></defs><path d="M 63 4 L 4 4" marker-end="url(#dc-arrow-head-filled-9)"></path></svg>
+
+<h1 style="position: absolute; left: 64px; top: 64px; margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em">One server, one page, one SQLite file</h1>
+<div style="position: absolute; left: 64px; top: 106px; font-size: 14px; line-height: 20px; color: #4A5852">The same shape as baby-tracker, hosted privately on this VM. New here: the plan and your reminders are stored as data.</div>
+
+<div style="position: absolute; left: 64px; top: 176px; width: 232px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">Your phone</b><br>One installable HTML page. Type, or dictate with the keyboard's mic key. Photos shrink to 1024 px.</span></div>
+<div style="position: absolute; left: 392px; top: 176px; width: 200px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">exe.dev proxy</b><br>HTTPS. Private by default: only your exe.dev login gets through.</span></div>
+<div style="position: absolute; left: 688px; top: 176px; width: 232px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">server.py on this VM</b><br>Python standard library. Checks every entry the same way, typed or proposed.</span></div>
+<div style="position: absolute; left: 1016px; top: 176px; width: 200px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">SQLite: health.db</b><br>Entries, weights, reminders and the plan's weekly targets. Daily backups, 90 kept.</span></div>
+
+<div style="position: absolute; left: 688px; top: 416px; width: 232px; height: 152px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">propose_ai.py</b><br>Words or a photo in; proposed entries, plan tags and one line out. Sees the last 48 hours of the log and the plan.</span></div>
+<div style="position: absolute; left: 984px; top: 416px; width: 232px; height: 152px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">ask_ai.py</b><br>Answers questions with one read-only SQL tool, on an in-memory copy of the log. It never sees the database file.</span></div>
+
+<div style="position: absolute; left: 392px; top: 680px; width: 232px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">Anthropic</b><br>Reached with your Claude sign-in on the VM, or an API key. The only hop that leaves this VM.</span></div>
+<div style="position: absolute; left: 688px; top: 680px; width: 528px; height: 128px; box-sizing: border-box; padding: 12px 16px; display: flex; align-items: center; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 12px"><span><b style="font-size: 16px; line-height: 22px">Claude Code, run through the Agent SDK</b><br>The installed, unmodified CLI. No built-in tools, none of your personal settings, no saved transcript. Every answer must match a JSON schema, and server.py checks it again.</span></div>
+
+<div style="position: absolute; left: 64px; top: 416px; width: 560px; height: 152px; box-sizing: border-box; padding: 16px; display: flex; align-items: center; background: #14211C; color: #FFFFFF; border-radius: 12px; font-size: 14px; line-height: 21px"><span><b style="font-size: 16px; line-height: 22px">What the design promises</b><br>Photos are never written to disk.<br>Claude only proposes. Nothing is stored until you tap Save.<br>Ask is read-only.<br>Your Claude sign-in never passes through the app.</span></div>
+
+<div style="position: absolute; left: 304px; top: 212px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #4A5852">HTTPS</div>
+<div style="position: absolute; left: 600px; top: 212px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #4A5852">port 8430</div>
+<div style="position: absolute; left: 928px; top: 212px; width: 80px; text-align: center; font-size: 13px; line-height: 16px; color: #4A5852">SQL</div>
+<div style="position: absolute; left: 816px; top: 380px; width: 112px; font-size: 13px; line-height: 16px; color: #4A5852">words or photo</div>
+<div style="position: absolute; left: 1112px; top: 380px; width: 72px; font-size: 13px; line-height: 16px; color: #4A5852">question</div>
+<div style="position: absolute; left: 632px; top: 716px; width: 48px; text-align: center; font-size: 13px; line-height: 16px; color: #4A5852">HTTPS</div>
+
+<div style="position: absolute; left: 64px; top: 848px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">A sentence, step by step</div>
+<div style="position: absolute; left: 64px; top: 874px; width: 176px"><b>1</b> You type a sentence, or dictate it with the keyboard's mic key.</div>
+<div style="position: absolute; left: 259px; top: 874px; width: 176px"><b>2</b> The page sends the words to server.py on this VM.</div>
+<div style="position: absolute; left: 454px; top: 874px; width: 176px"><b>3</b> Claude proposes entries, each with plan tags and one line.</div>
+<div style="position: absolute; left: 649px; top: 874px; width: 176px"><b>4</b> You edit or remove proposals, then tap Save.</div>
+<div style="position: absolute; left: 844px; top: 874px; width: 176px"><b>5</b> server.py checks each entry and writes it to SQLite.</div>
+<div style="position: absolute; left: 1039px; top: 874px; width: 176px"><b>6</b> Today, the week grid and your reminders update.</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":992}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

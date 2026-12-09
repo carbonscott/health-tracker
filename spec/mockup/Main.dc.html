@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.b:disabled{background:#E3E7E2!important;color:#5A6761!important;border-color:#E3E7E2!important;cursor:not-allowed;filter:none;transform:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 1040px; margin: 0 auto; padding: 20px 16px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em">Wed, Dec 9</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">Week 1, day 3 of 90. Fasting retest in early March.</p>
+</div>
+<button class="b" aria-label="Settings" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px solid #D9DED8; border-radius: 10px; background: #FFFFFF; color: #14211C"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg></button>
+</header>
+
+<nav aria-label="Log something" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<a class="b" href="Tell.dc.html" style="min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #0B5D6B; color: #FFFFFF; text-decoration: none; font-size: 16px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg>Type or dictate</a>
+<a class="b" href="Photo.dc.html" style="min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; background: #FFFFFF; border: 1px solid #7F8B85; box-sizing: border-box; color: #14211C; text-decoration: none; font-size: 16px; font-weight: 600"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo</a>
+</nav>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<section aria-labelledby="next-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: -8px">
+<p style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Reminder, from your plan</p>
+<a href="Reminders.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Edit reminders</a>
+</div>
+<h2 id="next-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">After-dinner walk</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.</p>
+</div>
+<sc-if value="{{ walkTodo }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="b" onClick="{{ markWalk }}" style="flex: 1 1 140px; min-height: 48px; padding: 0 16px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Done, 12 min</button>
+<button class="b" onClick="{{ skipWalk }}" style="flex: 1 1 120px; min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Skip tonight</button>
+</div>
+</sc-if>
+<sc-if value="{{ walkDone }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #DDEDEE; color: #083F49; font-size: 14px; line-height: 20px">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+<span style="flex: 1">Logged at 7:42 PM. That is 2 of 7 dinner walks this week.</span>
+<button class="b" onClick="{{ undoWalk }}" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #FFFFFF; color: #083F49; font-size: 14px; font-weight: 600">Undo</button>
+</div>
+</sc-if>
+<sc-if value="{{ walkSkipped }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #ECEFEA; color: #14211C; font-size: 14px; line-height: 20px">
+<span style="flex: 1">Skipped tonight. Tomorrow's walk shows up after dinner.</span>
+<button class="b" onClick="{{ undoWalk }}" style="min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Undo</button>
+</div>
+</sc-if>
+</section>
+
+<section aria-labelledby="wk-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+<h2 id="wk-h" style="margin: 0 0 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">This week against the plan</h2>
+<div aria-hidden="true" style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 26px); gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: #5A6761; text-align: center">
+<span></span><span>M</span><span>T</span><span style="color: #14211C">W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+</div>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 26px); gap: 4px; align-items: center; min-height: 44px; border-top: 1px solid #ECEFEA">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 14px; line-height: 20px; font-weight: 600">{{ r.name }}</span>
+<span style="font-size: 12px; line-height: 16px; color: #4A5852; font-variant-numeric: tabular-nums">{{ r.total }}</span>
+</div>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="7">
+<span aria-hidden="true" style="width: 26px; height: 26px; box-sizing: border-box; border-radius: 6px; border-width: 2px; border-style: {{ c.bs }}; border-color: {{ c.bd }}; background: {{ c.bg }}"></span>
+</sc-for>
+</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; border-top: 1px solid #ECEFEA; font-size: 12px; line-height: 16px; color: #4A5852">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; border-radius: 3px; background: #0B5D6B"></span>On plan</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; background: #F2B866; border: 2px solid #8A4B0A"></span>Off plan</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 2px solid #14211C"></span>Due today</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; border: 2px dashed #7F8B85"></span>Planned</span>
+</div>
+</section>
+
+<section aria-labelledby="wt-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<p id="wt-h" style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5A6761">Weight, this morning</p>
+<p style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; font-variant-numeric: tabular-nums">{{ weight }} lb</p>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">{{ weightDelta }}</p>
+</div>
+<svg role="img" aria-label="Weight over three days: 188.6, 188.0, then today's value" viewBox="0 0 72 40" width="72" height="40" fill="none" stroke="#0B5D6B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><polyline points="{{ spark }}"/><circle cx="64" cy="{{ sparkY }}" r="3" fill="#0B5D6B"/></svg>
+</div>
+<sc-if value="{{ weightClosed }}" hint-placeholder-val="{{ true }}">
+<button class="b" onClick="{{ openWeight }}" style="min-height: 44px; padding: 0 16px; align-self: flex-start; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 14px; font-weight: 600">Change today's weight</button>
+</sc-if>
+<sc-if value="{{ weightOpen }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="wt-in" style="font-size: 14px; line-height: 20px; font-weight: 600">Weight in pounds</label>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<input id="wt-in" type="number" step="0.1" value="{{ draft }}" onChange="{{ setDraft }}" aria-describedby="wt-err" style="flex: 1 1 120px; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 16px">
+<button class="b" onClick="{{ saveWeight }}" style="min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Save</button>
+<button class="b" onClick="{{ closeWeight }}" style="min-height: 48px; padding: 0 16px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Cancel</button>
+</div>
+<p id="wt-err" role="alert" style="margin: 0; min-height: 20px; font-size: 14px; line-height: 20px; color: #A3271C">{{ weightErr }}</p>
+</div>
+</sc-if>
+</section>
+
+</div>
+
+<section aria-labelledby="tl-h" style="flex: 1.2 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px 16px 4px; box-sizing: border-box; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 12px">
+<h2 id="tl-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Today's log</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852">3 meals, 1 drink, {{ moveSummary }}</p>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-if value="{{ walkDone }}" hint-placeholder-val="{{ false }}">
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">7:42 PM<br>Tap</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Easy walk after dinner, 12 min</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Dinner walk 2 of 7</span></div>
+</div>
+</li>
+</sc-if>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">7:05 PM<br>Typed</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Chicken and broccoli stir-fry, half bowl of brown rice</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">No added sugar</span><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Whole grain</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">On plan. Dinner finished before 7:30, so it is not a late meal.</p>
+</div>
+</li>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">5:45 PM<br>Photo</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Brisk walk, 22 min, 1.2 mi</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Aerobic 40 of 100 min</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Read from your watch screenshot. 3.3 mph counts as brisk.</p>
+</div>
+</li>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">3:10 PM<br>Typed</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Milk tea with boba, 16 oz</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 2px 7px; border-radius: 6px; border: 1px solid #8A4B0A; background: #FBEBD5; color: #8A4B0A; font-size: 13px; line-height: 18px; font-weight: 600">Added sugar: high</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">First sweet drink this week. Sugary drinks are the first cut on your plan; unsweetened tea keeps the habit without the sugar.</p>
+</div>
+</li>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">12:25 PM<br>Photo</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Salmon sashimi (7 slices), seaweed salad, miso soup, half bowl of white rice</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Fatty fish 1 of 2</span><span style="padding: 2px 7px; border-radius: 6px; border: 1px solid #8A4B0A; background: #FBEBD5; color: #8A4B0A; font-size: 13px; line-height: 18px; font-weight: 600">Refined carbs: small</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">Seven slices is about one fish serving. The rice stayed at half a bowl.</p>
+</div>
+</li>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">7:35 AM<br>Typed</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Two eggs, whole-grain toast, black coffee</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">No added sugar</span><span style="padding: 3px 8px; border-radius: 6px; background: #DDEDEE; color: #0B5D6B; font-size: 13px; line-height: 18px; font-weight: 600">Whole grain</span></div>
+</div>
+</li>
+<li style="display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid #D9DED8">
+<div style="font-size: 13px; line-height: 18px; color: #4A5852; font-variant-numeric: tabular-nums">7:10 AM<br>Typed</div>
+<p style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Weight, {{ weight }} lb</p>
+</li>
+</ol>
+</section>
+
+</div>
+
+<a class="b" href="Ask.dc.html" style="min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; box-sizing: border-box; border: 1px solid #7F8B85; border-radius: 14px; background: #FFFFFF; color: #14211C; text-decoration: none">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 5h16v11H10l-6 4z"/></svg>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 16px; line-height: 22px; font-weight: 600">Ask about your log</span><span style="font-size: 14px; line-height: 20px; color: #4A5852">How am I doing this week?</span></span>
+<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 6l6 6-6 6"/></svg>
+</a>
+
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #4A5852; text-wrap: pretty">General information, not medical advice. Chest pain, unusual breathlessness or dizziness during exercise: stop and call your doctor.</p>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":2240}}'>
+class Component extends DCLogic {
+  state = { walk: 'todo', weightOpen: false, weight: '187.4', draft: '187.4', weightErr: '' };
+
+  cell(kind) {
+    var k = {
+      on: { bg: '#0B5D6B', bd: '#0B5D6B', bs: 'solid' },
+      off: { bg: '#F2B866', bd: '#8A4B0A', bs: 'solid' },
+      due: { bg: '#FFFFFF', bd: '#14211C', bs: 'solid' },
+      missed: { bg: '#FFFFFF', bd: '#B4BCB7', bs: 'solid' },
+      plan: { bg: '#FFFFFF', bd: '#7F8B85', bs: 'dashed' },
+      none: { bg: '#FFFFFF', bd: '#FFFFFF', bs: 'solid' }
+    };
+    return k[kind];
+  }
+
+  renderVals() {
+    var s = this.state;
+    var done = s.walk === 'done';
+    var walkToday = done ? 'on' : (s.walk === 'skipped' ? 'missed' : 'due');
+    var table = [
+      { name: 'Aerobic', total: '40 of 100 min', days: ['on', 'none', 'on', 'none', 'none', 'plan', 'plan'] },
+      { name: 'Strength', total: '1 of 2 sessions', days: ['none', 'on', 'none', 'none', 'plan', 'none', 'none'] },
+      { name: 'Dinner walk', total: (done ? '2' : '1') + ' of 7 days', days: ['on', 'missed', walkToday, 'plan', 'plan', 'plan', 'plan'] },
+      { name: 'Fatty fish', total: '1 of 2 servings', days: ['none', 'none', 'on', 'none', 'none', 'none', 'none'] },
+      { name: 'Sugary drinks', total: '1 this week', days: ['on', 'on', 'off', 'none', 'none', 'none', 'none'] },
+      { name: 'Alcohol', total: '0 drinks', days: ['on', 'on', 'due', 'none', 'none', 'none', 'none'] }
+    ];
+    var self = this;
+    var rows = table.map(function (r) {
+      return { name: r.name, total: r.total, cells: r.days.map(function (d) { return self.cell(d); }) };
+    });
+    var w = parseFloat(s.weight);
+    var diff = Math.round((188.6 - w) * 10) / 10;
+    var delta = diff > 0 ? 'Down ' + diff.toFixed(1) + ' lb since you started on Monday.'
+      : diff < 0 ? 'Up ' + Math.abs(diff).toFixed(1) + ' lb since you started on Monday.'
+      : 'Same as when you started on Monday.';
+    var y = Math.max(5, Math.min(35, 20 - (w - 188) * 12));
+    return {
+      rows: rows,
+      walkTodo: s.walk === 'todo', walkDone: done, walkSkipped: s.walk === 'skipped',
+      markWalk: function () { self.setState({ walk: 'done' }); },
+      skipWalk: function () { self.setState({ walk: 'skipped' }); },
+      undoWalk: function () { self.setState({ walk: 'todo' }); },
+      moveSummary: done ? '34 min moving' : '22 min moving',
+      weight: s.weight, weightDelta: delta,
+      spark: '8,12.8 36,20 64,' + y, sparkY: y,
+      weightOpen: s.weightOpen, weightClosed: !s.weightOpen,
+      draft: s.draft, weightErr: s.weightErr,
+      openWeight: function () { self.setState({ weightOpen: true, draft: s.weight, weightErr: '' }); },
+      closeWeight: function () { self.setState({ weightOpen: false, weightErr: '' }); },
+      setDraft: function (e) { self.setState({ draft: e.target.value }); },
+      saveWeight: function () {
+        var v = parseFloat(self.state.draft);
+        if (!(v >= 80 && v <= 500)) { self.setState({ weightErr: 'Enter a weight between 80 and 500 lb.' }); return; }
+        self.setState({ weight: v.toFixed(1), weightOpen: false, weightErr: '' });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

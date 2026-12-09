@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scorecard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F2F4F0;color:#14211C;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#0B5D6B}a:hover{color:#083F49}
+button,input,textarea{font:inherit;color:inherit}
+.b{cursor:pointer;transition:filter .12s ease,transform .06s ease}
+.b:hover{filter:brightness(.93)}
+.b:active{transform:translateY(1px);filter:brightness(.86)}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #14211C;outline-offset:2px}
+.r{position:relative;display:flex}
+.r input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.r span{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:44px;min-height:44px;padding:0 12px;border:1px solid #7F8B85;border-radius:10px;background:#FFFFFF;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;transition:background .12s ease}
+.r input:hover+span{background:#ECEFEA}
+.r input:checked+span{background:#14211C;border-color:#14211C;color:#FFFFFF}
+.r input:focus-visible+span{outline:3px solid #14211C;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<main style="max-width: 900px; margin: 0 auto; padding: 24px 16px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em">Score this mockup</h1>
+<p style="margin: 0; font-size: 15px; line-height: 22px; color: #4A5852; text-wrap: pretty">Pick 1 to 5 on each row, or leave it on Skip. Comments are optional. Copy at the bottom puts everything on your clipboard, ready to paste back to Claude.</p>
+<p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">1 poor, 2 weak, 3 acceptable, 4 good, 5 excellent</p>
+</header>
+
+<sc-for list="{{ dims }}" as="d" hint-placeholder-count="10">
+<section style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px 24px">
+<fieldset style="flex: 1 1 340px; min-width: 0; margin: 0; padding: 0; border: 0">
+<legend style="padding: 0; margin-bottom: 4px; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 18px; line-height: 24px; font-weight: 600">{{ d.title }}</legend>
+<p style="margin: 0 0 10px; font-size: 14px; line-height: 20px; color: #4A5852; text-wrap: pretty">{{ d.ask }}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ d.opts }}" as="o" hint-placeholder-count="6">
+<label class="r"><input type="radio" name="{{ o.name }}" value="{{ o.v }}" checked="{{ o.on }}" onChange="{{ o.pick }}"><span>{{ o.label }}</span></label>
+</sc-for>
+</div>
+</fieldset>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<label for="{{ d.cid }}" style="font-size: 14px; line-height: 20px; font-weight: 600">{{ d.commentLabel }}</label>
+<textarea id="{{ d.cid }}" rows="3" value="{{ d.comment }}" onChange="{{ d.setComment }}" style="width: 100%; flex: 1; min-height: 88px; box-sizing: border-box; padding: 10px 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 15px; line-height: 22px; resize: vertical"></textarea>
+</div>
+</section>
+</sc-for>
+
+<section aria-labelledby="sum-h" style="background: #FFFFFF; border: 1px solid #D9DED8; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px">
+<h2 id="sum-h" style="margin: 0; font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-size: 20px; line-height: 26px; font-weight: 600">Overall</h2>
+<p role="status" style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums">{{ summary }}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="overall" style="font-size: 14px; line-height: 20px; font-weight: 600">Overall comments, and what to change first</label>
+<textarea id="overall" rows="4" value="{{ overall }}" onChange="{{ setOverall }}" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; font-size: 15px; line-height: 22px; resize: vertical"></textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button class="b" onClick="{{ copy }}" style="flex: 2 1 220px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 10px; background: #0B5D6B; color: #FFFFFF; font-size: 16px; font-weight: 600">Copy scores and comments</button>
+<button class="b" onClick="{{ reset }}" style="flex: 1 1 120px; min-height: 52px; padding: 0 18px; border: 1px solid #7F8B85; border-radius: 10px; background: #FFFFFF; color: #14211C; font-size: 16px; font-weight: 600">Reset</button>
+</div>
+<p role="status" style="margin: 0; min-height: 22px; font-size: 15px; line-height: 22px; font-weight: 600; color: #0B5D6B">{{ status }}</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="out" style="font-size: 14px; line-height: 20px; font-weight: 600">What gets copied</label>
+<textarea id="out" ref="{{ outRef }}" rows="16" readonly="readonly" value="{{ text }}" onChange="{{ noop }}" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #7F8B85; border-radius: 10px; background: #F2F4F0; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; line-height: 20px; resize: vertical"></textarea>
+</div>
+</section>
+
+</main>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":2640}}'>
+class Component extends DCLogic {
+  KEY = 'health-tracker-mockup-scores-v2';
+  DIMS = [
+    ['fidelity', 'Fidelity to the brief', 'Does it show the right screens, content, and states, and solve the problem that was asked?'],
+    ['hierarchy', 'Visual hierarchy and layout', 'Is it clear what to look at first, and are spacing, alignment, and grouping consistent?'],
+    ['type', 'Typography and color', 'Is the type scale readable, the palette restrained, and the contrast sufficient (WCAG AA as the floor)?'],
+    ['realism', 'Content realism', 'Does it use plausible copy and data rather than lorem ipsum, including long names, empty states, and error cases?'],
+    ['responsive', 'Responsiveness', 'Does it hold up at mobile, tablet, and desktop widths without overflow or cramped touch targets?'],
+    ['interaction', 'Interaction and states', 'Are hover, focus, active, disabled, and loading states present, and do the clickable parts behave believably?'],
+    ['a11y', 'Accessibility', 'Does it use semantic HTML, keyboard navigation, visible focus, alt text, and labelled form fields?'],
+    ['consistency', 'Consistency', 'Are components, spacing, radii, and icons reused, so it looks like one system?'],
+    ['code', 'Code quality', 'Only if the mockup will be handed off or built on: is the structure clean, with tokens or variables for styling and no console errors?'],
+    ['craft', 'Craft and distinctiveness', 'Does it look intentional rather than templated?']
+  ];
+  state = this.load();
+  outRef = (el) => { this.out = el; };
+
+  load() {
+    var blank = { scores: {}, comments: {}, overall: '', status: '' };
+    try {
+      var raw = window.localStorage.getItem(this.KEY);
+      if (!raw) return blank;
+      var v = JSON.parse(raw);
+      return { scores: v.scores || {}, comments: v.comments || {}, overall: v.overall || '', status: '' };
+    } catch (e) { return blank; }
+  }
+  keep(next) {
+    this.setState(next);
+    var s = Object.assign({}, this.state, next);
+    try { window.localStorage.setItem(this.KEY, JSON.stringify({ scores: s.scores, comments: s.comments, overall: s.overall })); } catch (e) {}
+  }
+
+  buildText(s) {
+    var lines = ['Mockup scores: Health tracker mockup, v2', 'Scale: 1 poor, 5 excellent.', ''];
+    var sum = 0, n = 0;
+    this.DIMS.forEach(function (d, i) {
+      var sc = s.scores[d[0]];
+      if (sc) { sum += sc; n += 1; }
+      lines.push((i + 1) + '. ' + d[1] + ': ' + (sc ? sc + '/5' : 'not scored'));
+      var c = (s.comments[d[0]] || '').trim();
+      if (c) lines.push('   Comment: ' + c.replace(/\s*\n\s*/g, ' '));
+    });
+    lines.push('');
+    lines.push(n ? 'Average: ' + (sum / n).toFixed(1) + ' across ' + n + ' of 10 dimensions.' : 'Average: nothing scored yet.');
+    var o = s.overall.trim();
+    if (o) { lines.push(''); lines.push('Overall comments:'); lines.push(o); }
+    return { text: lines.join('\n'), n: n, avg: n ? (sum / n).toFixed(1) : '' };
+  }
+
+  renderVals() {
+    var self = this, s = this.state;
+    var built = this.buildText(s);
+    var dims = this.DIMS.map(function (d, i) {
+      var id = d[0], cur = s.scores[id] || 0;
+      var opts = [1, 2, 3, 4, 5, 0].map(function (v) {
+        return {
+          name: 'score-' + id, v: String(v), label: v ? String(v) : 'Skip', on: cur === v,
+          pick: function () { var sc = Object.assign({}, self.state.scores); sc[id] = v; self.keep({ scores: sc, status: '' }); }
+        };
+      });
+      return {
+        title: (i + 1) + '. ' + d[1], ask: d[2], opts: opts, cid: 'comment-' + id,
+        commentLabel: 'Comment on ' + d[1].toLowerCase() + ' (optional)',
+        comment: s.comments[id] || '',
+        setComment: function (e) { var c = Object.assign({}, self.state.comments); c[id] = e.target.value; self.keep({ comments: c, status: '' }); }
+      };
+    });
+    return {
+      dims: dims, overall: s.overall, text: built.text, status: s.status, outRef: this.outRef,
+      summary: built.n ? built.n + ' of 10 scored, average ' + built.avg : 'Nothing scored yet',
+      setOverall: function (e) { self.keep({ overall: e.target.value, status: '' }); },
+      noop: function () {},
+      reset: function () { self.keep({ scores: {}, comments: {}, overall: '', status: 'Cleared.' }); },
+      copy: function () {
+        var text = self.buildText(self.state).text;
+        var ok = function () { self.setState({ status: 'Copied. Paste it into the chat with Claude.' }); };
+        var manual = function () {
+          var done = false;
+          try { if (self.out) { self.out.focus(); self.out.select(); done = document.execCommand('copy'); } } catch (e) {}
+          self.setState({ status: done ? 'Copied. Paste it into the chat with Claude.' : 'Copy is blocked in this view. The text below is selected: press Ctrl+C or Cmd+C.' });
+        };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, manual);
+          else manual();
+        } catch (e) { manual(); }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>
