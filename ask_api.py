@@ -18,10 +18,8 @@ def current_plan(conn, now):
         import plan
     except ImportError:
         return None
-    try:
-        return plan.get_plan(conn, now)
-    except AttributeError:
-        return None
+    info = getattr(plan, "get_plan", None) or getattr(plan, "plan_info", None)
+    return info(conn, now) if info else None
 
 
 def clean_history(value) -> list[dict]:
