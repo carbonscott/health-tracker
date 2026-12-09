@@ -1150,11 +1150,12 @@
   }
 
   function renderAsk() {
+    clearState($('ask-thread'));     // put the shared state cards back before the old thread goes
     var ol = clear($('ask-thread')), last = ASK.thread[ASK.thread.length - 1];
     Array.prototype.forEach.call(document.querySelectorAll('[data-ask]'), function (b) { b.disabled = ASK.busy; });
     $('ask-own').disabled = ASK.busy || $('own').value.trim() === '';
     ASK.thread.forEach(function (t) {
-      var li = h('li', { 'data-ask-id': String(t.id) }, [
+      var li = h('div', { class: 'turn', role: 'listitem', 'data-ask-id': String(t.id) }, [
         h('div', { class: 'asked' }, [h('p', { class: 'kicker dark', text: 'You asked' }), h('p', { class: 'q', text: t.q })])
       ]);
       if (t.status === 'loading') {
@@ -1181,7 +1182,7 @@
       ol.appendChild(li);
     });
     if (navigator.onLine === false && !ASK.busy && !(last && last.status === 'error')) {
-      var off = h('li');
+      var off = h('div', { class: 'turn', role: 'listitem' });
       ol.appendChild(off);
       putState(off, 'offline', { text: 'Ask stays off until the phone is back online.' });
     }
@@ -1202,10 +1203,11 @@
 
   // Claude's answer is short Markdown: a first line, then sections, lists and paragraphs.
   function inline(text, el) {
-    var re = /\*\*([^*]+)\*\*|`([^`]+)`/g, last = 0, m;
+    // **bold**, `code`, *italic* and _italic_ (not inside snake_case words)
+    var re = /\*\*([^*]+)\*\*|`([^`]+)`|\*(?![\s*])([^*]+?)\*|\b_(?![\s_])([^_]+?)_\b/g, last = 0, m;
     while ((m = re.exec(text))) {
       if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-      el.appendChild(m[1] ? h('strong', { text: m[1] }) : h('code', { text: m[2] }));
+      el.appendChild(m[1] ? h('strong', { text: m[1] }) : m[2] ? h('code', { text: m[2] }) : h('em', { text: m[3] || m[4] }));
       last = re.lastIndex;
     }
     if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
