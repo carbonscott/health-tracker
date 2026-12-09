@@ -52,6 +52,20 @@ def delete_handler(req):
     return {"ok": True, "deleted": e["id"]}
 
 
+def restore_handler(req):
+    """Undo of a Save, all or nothing: {"delete": [ids of the entries it created],
+    "restore": [the entries it changed, as they were before]} -> {"deleted": [...], "restored": [...]}."""
+    body = req.body
+    delete, restore = body.get("delete") or [], body.get("restore") or []
+    if not isinstance(delete, list) or not isinstance(restore, list):
+        bad_request("delete and restore must be lists.")
+    if not delete and not restore:
+        bad_request("There is nothing to undo.")
+    deleted = [entries.delete_entry(req.conn, i)["id"] for i in delete]
+    restored = [entries.restore_entry(req.conn, e) for e in restore]
+    return {"deleted": deleted, "restored": restored}
+
+
 def export_json(req):
     return {"entries": entries.all_entries(req.conn)}
 
@@ -85,6 +99,7 @@ def export_csv(req):
 ROUTES = [
     ("GET", r"/api/entries", list_handler),
     ("POST", r"/api/entries", create_handler),
+    ("POST", r"/api/entries/restore", restore_handler),
     ("GET", r"/api/entries/(\d+)", get_handler),
     ("PATCH", r"/api/entries/(\d+)", patch_handler),
     ("DELETE", r"/api/entries/(\d+)", delete_handler),

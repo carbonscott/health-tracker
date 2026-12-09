@@ -6,6 +6,7 @@ crew to read the log.
     validate_entry(fields, existing=None, now=None) -> clean entry dict (no id/source/ai)
     create_entry(conn, fields, source=None, ai=None, now=None) -> entry dict
     update_entry(conn, entry_id, patch, ai=None) -> entry dict
+    restore_entry(conn, entry) -> entry dict, written back exactly as it was (undo of a Save)
     preview_update(conn, entry_id, patch) -> (before, after)   # nothing stored
     get_entry(conn, entry_id) -> entry dict (raises not_found)
     delete_entry(conn, entry_id)
@@ -304,6 +305,37 @@ def update_entry(conn, entry_id, patch, ai=None):
          after["counts_as"], after["minutes"], 1 if after["running"] else 0, after["pounds"], after["source"],
          1 if ai else 0, 1 if ai and ai["edited"] else 0, _stamp(), before["id"]))
     return get_entry(conn, before["id"])
+
+
+def restore_entry(conn, entry):
+    """Write an entry back exactly as it was (as get_entry returned it): every field, its id,
+    its source and its ai mark. Used to undo a Save. Raises bad_request when it breaks a rule."""
+    if not isinstance(entry, dict):
+        bad_request("An entry to restore must be a JSON object.")
+    try:
+        entry_id = int(entry.get("id"))
+    except (TypeError, ValueError):
+        bad_request("An entry to restore needs its id.")
+    if isinstance(entry.get("id"), bool) or entry_id < 1:
+        bad_request("An entry to restore needs its id.")
+    clean = validate_entry(entry)
+    source = entry.get("source") or "typed"
+    if source not in SOURCES:
+        bad_request("The source must be typed, photo or tap.")
+    ai = _check_ai(entry.get("ai"))
+    stamp = _stamp()
+    values = (clean["kind"], clean["at"], clean["title"], clean["line"], json.dumps(clean["tags"]),
+              clean["counts_as"], clean["minutes"], 1 if clean["running"] else 0, clean["pounds"], source,
+              1 if ai else 0, 1 if ai and ai["edited"] else 0)
+    if conn.execute("SELECT 1 FROM entries WHERE id = ?", (entry_id,)).fetchone():
+        conn.execute("UPDATE entries SET kind=?, at=?, title=?, line=?, tags=?, counts_as=?, minutes=?, running=?,"
+                     " pounds=?, source=?, ai_proposed=?, ai_edited=?, updated=? WHERE id=?",
+                     values + (stamp, entry_id))
+    else:
+        conn.execute("INSERT INTO entries (kind, at, title, line, tags, counts_as, minutes, running, pounds, source,"
+                     " ai_proposed, ai_edited, created, updated, id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                     values + (stamp, stamp, entry_id))
+    return get_entry(conn, entry_id)
 
 
 def delete_entry(conn, entry_id):
