@@ -694,7 +694,8 @@
       }
       setTimeout(function () { var el = $(tid); if (el && document.activeElement !== el) el.focus(); }, 0);
     } else {
-      art.appendChild(h('h2', { class: 'h2p', text: title }));
+      var titleEl = h('h2', { class: 'h2p', text: title });
+      art.appendChild(titleEl);
     }
     var when = whenText(e.at || nowStr());
     if (change) { var was = wasText(p.before, e); when += was ? '. ' + was : ''; }
@@ -717,6 +718,7 @@
       if (it.end === 'ended') {
         var mid = 'mins-' + ctx.key + '-' + it.i, eid = mid + '-err';
         var mIn = h('input', { id: mid, class: 'input', type: 'number', min: '1', max: '300', step: '1', inputmode: 'numeric', value: it.mins, 'aria-describedby': eid, style: 'width: 120px',
+          oninput: function () { it.mins = mIn.value; it.minsErr = ''; refreshAsk(); },
           onchange: function () { it.mins = mIn.value; it.minsErr = ''; ctx.rerender(); } });
         art.appendChild(h('div', { class: 'col g6' }, [h('label', { for: mid, class: 'label', text: 'How many minutes?' }), mIn,
           h('p', { id: eid, class: 'err s', role: 'alert', text: it.minsErr })]));
@@ -729,23 +731,39 @@
         ]));
       }
     }
-    var chips;
-    if (it.ask) {
-      var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
-      if (it.end === 'going') chips = [chip('Timer running since ' + clock(e.at), 'plain')];
-      else if (it.end === 'unknown') chips = [chip('No duration', 'plain')];
-      else if (!(m >= 1 && m <= 300)) chips = [chip('Minutes needed', 'plain')];
-      else if (e.counts_as === 'aerobic') chips = [chip('Aerobic ' + (c.aerobic + (inWeek(e.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
-      else if (e.counts_as === 'dinner_walk') chips = [chip('Dinner walk', 'on')];
-      else chips = [chip('Easy walk, ' + m + ' min', 'plain')];
-    } else {
-      chips = previewChips(it, e);
-    }
-    if (chips.length) art.appendChild(h('div', { class: 'chips' }, chips));
-    if (e.kind === 'weight' && !e.line) { /* a weight needs no line */ }
-    if (e.line) art.appendChild(h('p', { class: 'p', text: e.line }));
+    var chips = it.ask ? askChips(it, e) : previewChips(it, e);
+    var chipsEl = h('div', { class: 'chips' }, chips);
+    if (!chips.length) chipsEl.hidden = true;
+    art.appendChild(chipsEl);
+    var lineEl = h('p', { class: 'p', text: e.line || '' });
+    if (!e.line) lineEl.hidden = true;
+    art.appendChild(lineEl);
     if (p.why) art.appendChild(h('p', { class: 'why', text: 'Why: ' + p.why }));
+
+    // While the minutes are typed: the title, the chip and the line follow, and the box keeps its focus.
+    function refreshAsk() {
+      var e2 = finalOf(it).data, c2 = askChips(it, e2);
+      if (titleEl) titleEl.textContent = e2.title || title;
+      clear(chipsEl);
+      c2.forEach(function (x) { chipsEl.appendChild(x); });
+      chipsEl.hidden = !c2.length;
+      lineEl.textContent = e2.line || '';
+      lineEl.hidden = !e2.line;
+      var err = $('mins-' + ctx.key + '-' + it.i + '-err');
+      if (err) err.textContent = '';
+    }
     return art;
+  }
+
+  // The chip of a walk from a photo: what it adds to this week, as the user answers.
+  function askChips(it, e) {
+    var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
+    if (it.end === 'going') return [chip('Timer running since ' + clock(e.at), 'plain')];
+    if (it.end === 'unknown') return [chip('No duration', 'plain')];
+    if (!(m >= 1 && m <= 300)) return [chip('Minutes needed', 'plain')];
+    if (e.counts_as === 'aerobic') return [chip('Aerobic ' + (c.aerobic + (inWeek(e.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
+    if (e.counts_as === 'dinner_walk') return [chip('Dinner walk', 'on')];
+    return [chip('Easy walk, ' + m + ' min', 'plain')];
   }
 
   // Chips of a proposal, with this week's counts as they would be after Save.
