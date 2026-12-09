@@ -694,7 +694,8 @@
       }
       setTimeout(function () { var el = $(tid); if (el && document.activeElement !== el) el.focus(); }, 0);
     } else {
-      art.appendChild(h('h2', { class: 'h2p', text: title }));
+      var titleEl = h('h2', { class: 'h2p', text: title });
+      art.appendChild(titleEl);
     }
     var when = whenText(e.at || nowStr());
     if (change) { var was = wasText(p.before, e); when += was ? '. ' + was : ''; }
@@ -717,9 +718,10 @@
       if (it.end === 'ended') {
         var mid = 'mins-' + ctx.key + '-' + it.i, eid = mid + '-err';
         var mIn = h('input', { id: mid, class: 'input', type: 'number', min: '1', max: '300', step: '1', inputmode: 'numeric', value: it.mins, 'aria-describedby': eid, style: 'width: 120px',
-          oninput: function () { it.mins = mIn.value; it.minsErr = ''; minsErrP.textContent = ''; refresh(); } });
-        var minsErrP = h('p', { id: eid, class: 'err s', role: 'alert', text: it.minsErr });
-        art.appendChild(h('div', { class: 'col g6' }, [h('label', { for: mid, class: 'label', text: 'How many minutes?' }), mIn, minsErrP]));
+          oninput: function () { it.mins = mIn.value; it.minsErr = ''; refreshAsk(); },
+          onchange: function () { it.mins = mIn.value; it.minsErr = ''; ctx.rerender(); } });
+        art.appendChild(h('div', { class: 'col g6' }, [h('label', { for: mid, class: 'label', text: 'How many minutes?' }), mIn,
+          h('p', { id: eid, class: 'err s', role: 'alert', text: it.minsErr })]));
       }
       if (it.pace) {
         art.appendChild(h('fieldset', null, [
@@ -729,30 +731,39 @@
         ]));
       }
     }
-    // The tag and the line follow the answers as they are typed, without redrawing the card.
-    var chipsBox = h('div', { class: 'chips' }), lineP = h('p', { class: 'p' });
-    art.appendChild(chipsBox); art.appendChild(lineP);
-    function refresh() {
-      var now = it.op === 'create' ? finalOf(it).data : Object.assign({}, p.entry, finalOf(it).data), chips;
-      if (it.ask) {
-        var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
-        if (it.end === 'going') chips = [chip('Timer running since ' + clock(now.at), 'plain')];
-        else if (it.end === 'unknown') chips = [chip('No duration', 'plain')];
-        else if (!(m >= 1 && m <= 300)) chips = [chip('Minutes needed', 'plain')];
-        else if (now.counts_as === 'aerobic') chips = [chip('Aerobic ' + (c.aerobic + (inWeek(now.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
-        else if (now.counts_as === 'dinner_walk') chips = [chip('Dinner walk', 'on')];
-        else chips = [chip('Easy walk, ' + m + ' min', 'plain')];
-      } else {
-        chips = previewChips(it, now);
-      }
-      clear(chipsBox); chips.forEach(function (x) { chipsBox.appendChild(x); });
-      show(chipsBox, chips.length > 0);
-      lineP.textContent = now.line || '';
-      show(lineP, !!now.line);
-    }
-    refresh();
+    var chips = it.ask ? askChips(it, e) : previewChips(it, e);
+    var chipsEl = h('div', { class: 'chips' }, chips);
+    if (!chips.length) chipsEl.hidden = true;
+    art.appendChild(chipsEl);
+    var lineEl = h('p', { class: 'p', text: e.line || '' });
+    if (!e.line) lineEl.hidden = true;
+    art.appendChild(lineEl);
     if (p.why) art.appendChild(h('p', { class: 'why', text: 'Why: ' + p.why }));
+
+    // While the minutes are typed: the title, the chip and the line follow, and the box keeps its focus.
+    function refreshAsk() {
+      var e2 = finalOf(it).data, c2 = askChips(it, e2);
+      if (titleEl) titleEl.textContent = e2.title || title;
+      clear(chipsEl);
+      c2.forEach(function (x) { chipsEl.appendChild(x); });
+      chipsEl.hidden = !c2.length;
+      lineEl.textContent = e2.line || '';
+      lineEl.hidden = !e2.line;
+      var err = $('mins-' + ctx.key + '-' + it.i + '-err');
+      if (err) err.textContent = '';
+    }
     return art;
+  }
+
+  // The chip of a walk from a photo: what it adds to this week, as the user answers.
+  function askChips(it, e) {
+    var c = weekCounts(APP.weekEntries), m = parseInt(it.mins, 10), target = aerobicTarget();
+    if (it.end === 'going') return [chip('Timer running since ' + clock(e.at), 'plain')];
+    if (it.end === 'unknown') return [chip('No duration', 'plain')];
+    if (!(m >= 1 && m <= 300)) return [chip('Minutes needed', 'plain')];
+    if (e.counts_as === 'aerobic') return [chip('Aerobic ' + (c.aerobic + (inWeek(e.at) ? m : 0)) + ' of ' + target + ' min', 'on')];
+    if (e.counts_as === 'dinner_walk') return [chip('Dinner walk', 'on')];
+    return [chip('Easy walk, ' + m + ' min', 'plain')];
   }
 
   // Chips of a proposal, with this week's counts as they would be after Save.
@@ -1223,7 +1234,7 @@
       while (i < lines.length) {
         var l = lines[i].trim(), hm = /^(#{1,6})\s+(.*)$/.exec(l);
         if (hm) {
-          box.appendChild(inline(hm[2], h(first && hm[1].length <= 2 ? 'h2' : 'h3', { class: first && hm[1].length <= 2 ? 'h2' : null })));
+          box.appendChild(inline(hm[2].replace(/\*\*/g, ''), h(first && hm[1].length <= 2 ? 'h2' : 'h3', { class: first && hm[1].length <= 2 ? 'h2' : null })));
           i++; first = false; continue;
         }
         if (/^([-*•])\s+/.test(l) || /^\d+[.)]\s+/.test(l)) {
@@ -1237,7 +1248,7 @@
         var para = [];
         while (i < lines.length && !/^\s*(#{1,6}\s|[-*•]\s|\d+[.)]\s)/.test(lines[i])) { para.push(lines[i].trim()); i++; }
         var text = para.join(' ');
-        if (first && para.length === 1 && text.length <= 90 && blocks.length > 1) box.appendChild(inline(text, h('h2', { class: 'h2' })));
+        if (first && para.length === 1 && text.length <= 90 && blocks.length > 1) box.appendChild(inline(text.replace(/\*\*/g, ''), h('h2', { class: 'h2' })));
         else box.appendChild(inline(text, h('p')));
         first = false;
       }
