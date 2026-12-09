@@ -235,18 +235,33 @@ def ask(system_prompt: str, user_text: str, *, run_sql, timeout_s: float = 120.0
 
 # ---------- the real Claude, through the Agent SDK ----------
 
+def installed_claude() -> str | None:
+    """The Claude Code installed on this machine: the `claude` on the server's PATH (the service
+    puts ~/.local/bin there), else ~/.local/bin/claude. Never the copy inside the SDK's package."""
+    found = shutil.which("claude")
+    if found:
+        return os.path.realpath(found)
+    home = os.path.join(os.path.expanduser("~"), ".local", "bin", "claude")
+    return home if os.path.isfile(home) and os.access(home, os.X_OK) else None
+
+
 def _run_real(content, *, system_prompt, model, timeout_s, max_turns, output_schema, sql, effort=None):
     try:
         import claude_agent_sdk  # noqa: F401  (only ever imported here, never with the stub set)
     except ImportError:
         raise ClaudeError("claude_error",
                           "The Claude Agent SDK is not installed in the server's environment (see README.md).", 502)
+    cli_path = installed_claude()
+    if cli_path is None:
+        raise ClaudeError("claude_error", "Claude Code is not installed on the server: no `claude` on its PATH "
+                          "(see README.md).", 502)
     if not _slots.acquire(timeout=5):
         raise ClaudeError("claude_error", "Claude is still busy with another request. Try again in a moment.", 502)
     workdir = tempfile.mkdtemp(prefix="health-claude-")     # empty, outside the data folder and the checkout
     try:
         coro = _run_async(content, system_prompt=system_prompt, model=model, max_turns=max_turns,
-                          output_schema=output_schema, sql=sql, workdir=workdir, effort=effort)
+                          output_schema=output_schema, sql=sql, workdir=workdir, effort=effort,
+                          cli_path=cli_path)
         return asyncio.run(asyncio.wait_for(coro, timeout_s))
     except asyncio.TimeoutError:
         raise timed_out(timeout_s)
@@ -259,7 +274,8 @@ def _run_real(content, *, system_prompt, model, timeout_s, max_turns, output_sch
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-async def _run_async(content, *, system_prompt, model, max_turns, output_schema, sql, workdir, effort=None):
+async def _run_async(content, *, system_prompt, model, max_turns, output_schema, sql, workdir, effort=None,
+                     cli_path=None):
     from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, CLINotFoundError, ResultMessage,
                                   create_sdk_mcp_server, query, tool)
 
@@ -299,6 +315,7 @@ async def _run_async(content, *, system_prompt, model, max_turns, output_schema,
         strict_mcp_config=True,
         permission_mode="dontAsk",
         cwd=workdir,
+        cli_path=cli_path,               # the installed, unmodified Claude Code, not the SDK's bundled copy
         extra_args={"no-session-persistence": None},    # no saved transcript (it would hold the photo)
         env=CLAUDE_ENV,
         stderr=lambda line: stderr_tail.append(line[-300:]),

@@ -72,6 +72,9 @@ class RealPathTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         os.environ.pop(claude_ai.STUB_ENV, None)
+        which = mock.patch.object(claude_ai, "installed_claude", return_value="/opt/test/bin/claude")
+        which.start()
+        self.addCleanup(which.stop)
 
     def run_with(self, script, call):
         sdk = fake_sdk(script)
@@ -93,6 +96,7 @@ class RealPathTest(unittest.TestCase):
         self.assertEqual(o["output_format"], {"type": "json_schema", "schema": propose_ai.OUTPUT_SCHEMA})
         self.assertEqual((o["mcp_servers"], o["allowed_tools"]), ({}, []))
         self.assertEqual(o["system_prompt"], "SYSTEM")
+        self.assertEqual(o["cli_path"], "/opt/test/bin/claude", "the installed Claude Code, not the SDK's copy")
         self.assertFalse(os.path.exists(o["cwd"]), "the empty working folder is removed afterwards")
         self.assertEqual([b["type"] for b in sdk.seen["content"]], ["image", "text"])
 
@@ -143,6 +147,12 @@ class RealPathTest(unittest.TestCase):
         with self.assertRaises(claude_ai.ClaudeError) as cm:
             self.run_with(script, lambda: claude_ai.propose("S", "u", jpeg=None, schema={}, timeout_s=0.2))
         self.assertEqual((cm.exception.code, cm.exception.status), ("claude_timeout", 504))
+
+    def test_without_claude_code_on_the_path_it_is_a_claude_error(self):
+        with mock.patch.object(claude_ai, "installed_claude", return_value=None):
+            with self.assertRaises(claude_ai.ClaudeError) as cm:
+                self.run_with(lambda o, c: None, lambda: claude_ai.ask("S", "u", run_sql=None))
+        self.assertEqual(cm.exception.code, "claude_error")
 
     def test_without_the_sdk_it_is_a_claude_error(self):
         with mock.patch.dict(sys.modules, {"claude_agent_sdk": None}):
