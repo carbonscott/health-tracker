@@ -1,7 +1,9 @@
 """Entries: the rules every entry must pass, and storing them (spec/api.md, "Entries").
 
 Other modules use these functions: the propose crew to check proposals and to Save, the week
-crew to read the log.
+crew to read the log. An entry counts toward the user's goals through its links (`goals`, see
+goals.py); v2's `tags` and `counts_as` are neither read nor written, and what a v2 database holds
+in them comes back as stored.
 
     validate_entry(fields, existing=None, now=None) -> clean entry dict (no id/source/ai)
     create_entry(conn, fields, source=None, ai=None, now=None) -> entry dict
@@ -18,34 +20,20 @@ The table `entries` (one row per entry):
     tags TEXT (JSON list of tag strings), counts_as TEXT, minutes INTEGER, running INTEGER 0/1,
     pounds REAL, source TEXT, ai_proposed INTEGER 0/1, ai_edited INTEGER 0/1,
     created TEXT, updated TEXT
+The links are in the table `entry_goals` (goals.py).
 """
 
 import datetime as dt
 import json
 
+import goals
 from web import bad_request, clock_now, not_found, parse_date, parse_time
 
 KINDS = ("meal", "drink", "exercise", "weight")
 SOURCES = ("typed", "photo", "tap")
-COUNTS_AS = ("aerobic", "strength", "dinner_walk", "none")
-
-# spec/plan.md, "The tag set", in the plan's order
-TAGS = [
-    "added_sugar:none", "added_sugar:some", "added_sugar:high",
-    "refined_carbs:minimal", "refined_carbs:small", "refined_carbs:large",
-    "whole_grain", "fatty_fish", "alcohol", "fried_food", "late_meal",
-]
-TAG_SET = frozenset(TAGS)
-TAG_LABELS = {
-    "added_sugar:none": "No added sugar", "added_sugar:some": "Added sugar: some",
-    "added_sugar:high": "Added sugar: high", "refined_carbs:minimal": "Refined carbs: minimal",
-    "refined_carbs:small": "Refined carbs: small", "refined_carbs:large": "Refined carbs: large",
-    "whole_grain": "Whole grain", "fatty_fish": "Fatty fish", "alcohol": "Alcohol",
-    "fried_food": "Fried food", "late_meal": "Late meal",
-}
 
 WEIGHT_MESSAGE = "Enter a weight between 80 and 500 lb."
-FIELDS = ("kind", "at", "title", "line", "tags", "counts_as", "minutes", "running", "pounds")
+FIELDS = ("kind", "at", "title", "line", "goals", "minutes", "running", "pounds")
 TITLE_MAX = 200
 LINE_MAX = 1000
 
@@ -83,29 +71,12 @@ def _is_number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _clean_tags(tags):
-    if tags is None:
-        return []
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        bad_request("Tags must be a list of tags from the plan.")
-    out = []
-    for t in tags:
-        t = t.strip()
-        if t not in TAG_SET:
-            bad_request("%r is not one of the plan's tags." % t)
-        if t not in out:
-            out.append(t)
-    for group in ("added_sugar:", "refined_carbs:"):
-        if sum(1 for t in out if t.startswith(group)) > 1:
-            bad_request("An entry carries at most one %s tag." % group.rstrip(":"))
-    return out
-
-
 def validate_entry(fields, existing=None, now=None):
     """The whole entry, checked and cleaned: `fields` over `existing` (for an edit).
 
-    Returns {"kind", "at", "title", "line", "tags", "counts_as", "minutes", "running", "pounds"}
-    with the fields of other kinds set to None (tags to []). Raises bad_request.
+    Returns {"kind", "at", "title", "line", "goals", "minutes", "running", "pounds"} with the
+    fields of other kinds set to None. `goals` is checked for its shape only ([{"id", "amount"}]);
+    the storing functions check it against the goals. Raises bad_request.
     """
     if not isinstance(fields, dict):
         bad_request("An entry must be a JSON object.")
@@ -133,8 +104,8 @@ def validate_entry(fields, existing=None, now=None):
     else:
         at = parse_time(merged.get("at")) or clock_now()
 
-    clean = {"kind": kind, "at": at, "title": None, "line": "", "tags": [],
-             "counts_as": None, "minutes": None, "running": None, "pounds": None}
+    clean = {"kind": kind, "at": at, "title": None, "line": "", "goals": goals.check_shape(merged.get("goals"), kind),
+             "minutes": None, "running": None, "pounds": None}
 
     line = merged.get("line")
     if line is None:
@@ -174,17 +145,9 @@ def validate_entry(fields, existing=None, now=None):
     clean["title"] = title
 
     if kind in ("meal", "drink"):
-        clean["tags"] = _clean_tags(merged.get("tags"))
         return clean
 
     # exercise
-    counts_as = merged.get("counts_as")
-    if counts_as is None or counts_as == "":
-        counts_as = "none"
-    if counts_as not in COUNTS_AS:
-        bad_request("An exercise counts as aerobic, strength, dinner_walk or none.")
-    clean["counts_as"] = counts_as
-
     minutes = merged.get("minutes")
     if minutes is not None:
         if isinstance(minutes, float) and minutes.is_integer():
@@ -232,6 +195,16 @@ def row_to_entry(row):
     }
 
 
+def _with_links(conn, entry, goal_list=None):
+    """The entry with its links, as an entry is returned (spec/api.md, "Goal links")."""
+    if entry["kind"] == "weight":
+        entry["goals"] = []
+    else:
+        entry["goals"] = goals.show_links(conn, goals.entry_links(conn, entry["id"]), entry["at"], entry["id"],
+                                          goal_list)
+    return entry
+
+
 def _stamp():
     return dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -247,6 +220,7 @@ def _check_ai(ai):
 def create_entry(conn, fields, source=None, ai=None, now=None):
     """Check and store a new entry. `source` defaults to fields["source"], then "typed"."""
     clean = validate_entry(fields, now=now)
+    links = goals.check_links(conn, clean["goals"], kind=clean["kind"])
     if source is None:
         source = fields.get("source") if isinstance(fields, dict) else None
         if source is None or source == "":
@@ -258,9 +232,10 @@ def create_entry(conn, fields, source=None, ai=None, now=None):
     cur = conn.execute(
         "INSERT INTO entries (kind, at, title, line, tags, counts_as, minutes, running, pounds, source,"
         " ai_proposed, ai_edited, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (clean["kind"], clean["at"], clean["title"], clean["line"], json.dumps(clean["tags"]),
-         clean["counts_as"], clean["minutes"], 1 if clean["running"] else 0, clean["pounds"], source,
+        (clean["kind"], clean["at"], clean["title"], clean["line"], "[]",
+         None, clean["minutes"], 1 if clean["running"] else 0, clean["pounds"], source,
          1 if ai else 0, 1 if ai and ai["edited"] else 0, stamp, stamp))
+    goals.set_links(conn, cur.lastrowid, links)
     return get_entry(conn, cur.lastrowid)
 
 
@@ -274,17 +249,20 @@ def get_entry(conn, entry_id):
         row = conn.execute("SELECT * FROM entries WHERE id = ?", (entry_id,)).fetchone()
     if row is None:
         not_found("There is no entry %s." % entry_id)
-    return row_to_entry(row)
+    return _with_links(conn, row_to_entry(row))
 
 
 def preview_update(conn, entry_id, patch):
-    """(before, after) of an edit, checked, without storing it."""
+    """(before, after) of an edit, checked, without storing it. `after` carries its links as
+    they would be once stored."""
     if not isinstance(patch, dict):
         bad_request("A change must be a JSON object.")
     before = get_entry(conn, entry_id)
     clean = validate_entry(patch, existing=before)
     after = dict(before)
     after.update(clean)
+    after["goals"] = goals.show_links(conn, goals.check_links(conn, clean["goals"], kind=clean["kind"]),
+                                      after["at"], before["id"])
     if isinstance(patch.get("source"), str) and patch["source"] in SOURCES:
         after["source"] = patch["source"]
     return before, after
@@ -304,12 +282,14 @@ def update_entry(conn, entry_id, patch, ai=None):
         (after["kind"], after["at"], after["title"], after["line"], json.dumps(after["tags"]),
          after["counts_as"], after["minutes"], 1 if after["running"] else 0, after["pounds"], after["source"],
          1 if ai else 0, 1 if ai and ai["edited"] else 0, _stamp(), before["id"]))
+    goals.set_links(conn, before["id"], [{"id": l["id"], "amount": l["amount"]} for l in after["goals"]])
     return get_entry(conn, before["id"])
 
 
 def restore_entry(conn, entry):
     """Write an entry back exactly as it was (as get_entry returned it): every field, its id,
-    its source and its ai mark. Used to undo a Save. Raises bad_request when it breaks a rule."""
+    its source, its ai mark and its links (a link to a goal that is gone is left out). Used to undo
+    a Save. Raises bad_request when it breaks a rule."""
     if not isinstance(entry, dict):
         bad_request("An entry to restore must be a JSON object.")
     try:
@@ -319,13 +299,16 @@ def restore_entry(conn, entry):
     if isinstance(entry.get("id"), bool) or entry_id < 1:
         bad_request("An entry to restore needs its id.")
     clean = validate_entry(entry)
+    links = goals.check_links(conn, clean["goals"], strict=False, kind=clean["kind"])
+    tags = entry.get("tags") if isinstance(entry.get("tags"), list) else []
+    counts_as = entry.get("counts_as") if isinstance(entry.get("counts_as"), str) else None
     source = entry.get("source") or "typed"
     if source not in SOURCES:
         bad_request("The source must be typed, photo or tap.")
     ai = _check_ai(entry.get("ai"))
     stamp = _stamp()
-    values = (clean["kind"], clean["at"], clean["title"], clean["line"], json.dumps(clean["tags"]),
-              clean["counts_as"], clean["minutes"], 1 if clean["running"] else 0, clean["pounds"], source,
+    values = (clean["kind"], clean["at"], clean["title"], clean["line"], json.dumps(tags),
+              counts_as, clean["minutes"], 1 if clean["running"] else 0, clean["pounds"], source,
               1 if ai else 0, 1 if ai and ai["edited"] else 0)
     if conn.execute("SELECT 1 FROM entries WHERE id = ?", (entry_id,)).fetchone():
         conn.execute("UPDATE entries SET kind=?, at=?, title=?, line=?, tags=?, counts_as=?, minutes=?, running=?,"
@@ -335,11 +318,13 @@ def restore_entry(conn, entry):
         conn.execute("INSERT INTO entries (kind, at, title, line, tags, counts_as, minutes, running, pounds, source,"
                      " ai_proposed, ai_edited, created, updated, id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                      values + (stamp, stamp, entry_id))
+    goals.set_links(conn, entry_id, links)
     return get_entry(conn, entry_id)
 
 
 def delete_entry(conn, entry_id):
     e = get_entry(conn, entry_id)
+    conn.execute("DELETE FROM entry_goals WHERE entry_id = ?", (e["id"],))
     conn.execute("DELETE FROM entries WHERE id = ?", (e["id"],))
     return e
 
@@ -357,12 +342,15 @@ def list_entries(conn, date_from=None, date_to=None):
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY at DESC, id DESC"
-    return [row_to_entry(r) for r in conn.execute(sql, args)]
+    goal_list = goals.list_goals(conn)
+    return [_with_links(conn, row_to_entry(r), goal_list) for r in conn.execute(sql, args).fetchall()]
 
 
 def all_entries(conn):
     """Every entry, oldest first."""
-    return [row_to_entry(r) for r in conn.execute("SELECT * FROM entries ORDER BY at ASC, id ASC")]
+    goal_list = goals.list_goals(conn)
+    return [_with_links(conn, row_to_entry(r), goal_list)
+            for r in conn.execute("SELECT * FROM entries ORDER BY at ASC, id ASC").fetchall()]
 
 
 def check_date(value, name):
