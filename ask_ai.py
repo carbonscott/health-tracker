@@ -1,7 +1,8 @@
 """Answer a question about the log with Claude, which reads the log itself through one tool.
 
-Each question gets a fresh in-memory SQLite copy of the log, made from the entries as the API
-returns them, and then locked: the only tool, `sql`, runs one read-only statement on that copy.
+Each question gets a fresh in-memory SQLite copy of the log, made from the entries and the goals
+as the API returns them (with the links between them, and without what v2 stored for its plan),
+and then locked: the only tool, `sql`, runs one read-only statement on that copy.
 Claude never sees the database file, and nothing it runs can change the log.
 """
 
@@ -32,12 +33,8 @@ CREATE TABLE entries (       -- one row per log entry
   time TEXT,                 -- 'HH:MM'
   weekday TEXT,              -- 'Monday' ... 'Sunday'
   week_start TEXT,           -- the Monday of the calendar week (Monday to Sunday) that holds date
-  plan_day INTEGER,          -- day of the plan (the start date is day 1); NULL before the start or with no start date
-  plan_week INTEGER,         -- plan week (days 1-7 are week 1); NULL before the start or with no start date
   title TEXT,                -- what it was, e.g. 'Brisk walk, 22 min' or 'Weight, 187.4 lb'
   line TEXT,                 -- the one line of feedback shown with the entry
-  tags TEXT,                 -- meals and drinks: the plan tags, space separated, e.g. 'fatty_fish refined_carbs:small'
-  counts_as TEXT,            -- exercise: 'aerobic' | 'strength' | 'dinner_walk' | 'none'
   minutes INTEGER,           -- exercise: minutes; NULL while a timer runs or when no duration was logged
   running INTEGER,           -- exercise: 1 while its timer is still running
   pounds REAL,               -- weight: pounds
@@ -45,19 +42,31 @@ CREATE TABLE entries (       -- one row per log entry
   ai_proposed INTEGER,       -- 1 when Claude proposed it and the user saved it
   ai_edited INTEGER          -- 1 when the user changed Claude's proposal before saving
 );
-CREATE TABLE entry_tags (    -- one row per tag of a meal or drink: join on entry_id = entries.id
+CREATE TABLE goals (         -- the user's goals, in the user's order (position)
+  id INTEGER PRIMARY KEY,
+  position INTEGER,          -- 1 is the first goal in the user's order
+  name TEXT,                 -- e.g. 'Brisk walking'
+  kind TEXT,                 -- 'more' (do more of it) | 'less' (do less of it) | 'number' (a number to log: the weights)
+  target INTEGER,            -- more and less: the weekly target in unit; NULL for a number
+  unit TEXT,                 -- e.g. 'min', 'servings', 'drinks', 'lb'
+  direction TEXT,            -- number: 'down' | 'up' | 'either', the way the number should go; NULL otherwise
+  counts TEXT,               -- the user's own words for what counts toward the goal
+  rule TEXT,                 -- the goal in one line, e.g. 'At least 150 min a week'
+  since TEXT                 -- 'YYYY-MM-DD', the day the goal was added
+);
+CREATE TABLE entry_goals (   -- one row per link: what an entry counts toward. join entry_id = entries.id, goal_id = goals.id
   entry_id INTEGER,
-  tag TEXT                   -- one tag of the plan's tag set
+  goal_id INTEGER,
+  amount REAL                -- how much of the goal's unit the entry adds (22 brisk minutes, 1 serving, 1 drink)
 );
 """
 
-SYSTEM_PROMPT = """You answer questions about a private health log. One person keeps it while following a \
-90-day plan to bring triglycerides down with diet and regular exercise, before a fasting retest. You read the \
-log with the `sql` tool.
+SYSTEM_PROMPT = """You answer questions about a private health log. One person keeps it, with goals of \
+their own (below); the app follows no plan of its own, so measure only against those goals. You read the log \
+with the `sql` tool.
 
 Now: {now} ({weekday}). Today = '{today}'. This calendar week runs Monday '{week_start}' to Sunday '{week_end}'. \
 In SQL use these literals, never SQLite's 'now'.
-{plan_line}
 
 The `sql` tool runs ONE read-only SQLite statement (SELECT or WITH ... SELECT) on a copy of the log and returns \
 at most {max_rows} rows. Tables:
@@ -65,20 +74,19 @@ at most {max_rows} rows. Tables:
 {schema}
 At a glance: {glance}
 
-# The plan's rules
-{plan_rules}
+# The user's goals
+{goals}
 
 How to answer:
 - Only from the data. Before you say something is not in the log, check. Compute every number you state in SQL \
-(sums of minutes, counts of tagged meals, weights); do not count rows by eye. Use a few aggregate queries \
+(sums of amounts and minutes, counts, weights); do not count rows by eye. Use a few aggregate queries \
 (1 or 2 for a quick question, at most about 8 for a summary).
-- "This week" is the calendar week above unless the person says otherwise. Aerobic minutes are the minutes of \
-exercise with counts_as = 'aerobic'; a dinner walk or an easy walk adds nothing to them. A sugary drink is a \
-drink tagged added_sugar:some or added_sugar:high. Fatty fish servings are meals tagged fatty_fish.
-- Quick questions: 1 to 3 short sentences, answer first, tied to the plan's targets. Summaries (for example \
-for a doctor): short markdown with ## headings, bullets and small tables: exercise against the targets, the diet \
-priorities (sugary drinks, refined carbs, alcohol, fatty fish, fried food, late meals), weight trend, and a few \
-questions for the doctor.
+- "This week" is the calendar week above unless the person says otherwise. A goal's count for a week is the sum \
+of the amounts in entry_goals of that week's entries linked to it; an entry with no link counts toward nothing. \
+A goal of kind 'number' is the weights: the weight entries.
+- Quick questions: 1 to 3 short sentences, answer first, tied to the user's goals. With no goals, describe what \
+was logged and judge nothing. Summaries (for example for a doctor): short markdown with ## headings, bullets and \
+small tables: each goal against its target, the weight trend, and a few questions for the doctor.
 - Markdown only: headings, lists, **bold**, simple tables. No HTML, links or images. Do not mention SQL, tables \
 or column names.
 - No calorie or macro counting. You are not a doctor: general information, not medical advice; no diagnoses or \
@@ -87,23 +95,11 @@ medicine doses. Chest pain, unusual breathlessness or dizziness during exercise 
 
 # ---------- the copy ----------
 
-def _plan_numbers(date: str, start_date: str | None):
-    if not start_date:
-        return None, None
-    try:
-        days = (dt.date.fromisoformat(date) - dt.date.fromisoformat(start_date)).days
-    except ValueError:
-        return None, None
-    if days < 0:
-        return None, None
-    return days + 1, days // 7 + 1
-
-
-def build_copy(entries: list[dict], start_date: str | None) -> sqlite3.Connection:
-    """A fresh in-memory copy of the log, locked read-only."""
+def build_copy(entries: list[dict], goals: list[dict]) -> sqlite3.Connection:
+    """A fresh in-memory copy of the log and the goals, locked read-only."""
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     conn.executescript(SCHEMA)
-    rows, tags = [], []
+    rows, links = [], []
     for e in entries:
         at = str(e.get("at") or "")
         date, clock = at[:10], at[11:16]
@@ -112,19 +108,19 @@ def build_copy(entries: list[dict], start_date: str | None) -> sqlite3.Connectio
             weekday, week_start = WEEKDAYS[day.weekday()], (day - dt.timedelta(days=day.weekday())).isoformat()
         except ValueError:
             weekday = week_start = None
-        plan_day, plan_week = _plan_numbers(date, start_date)
-        entry_tags = [str(t) for t in (e.get("tags") or [])]
         ai = e.get("ai") or {}
         running = e.get("running")
-        rows.append((e.get("id"), e.get("kind"), at, date, clock, weekday, week_start, plan_day, plan_week,
-                     e.get("title"), e.get("line") or "", " ".join(entry_tags) or None,
-                     e.get("counts_as") if e.get("kind") == "exercise" else None,
+        rows.append((e.get("id"), e.get("kind"), at, date, clock, weekday, week_start,
+                     e.get("title"), e.get("line") or "",
                      e.get("minutes"), (1 if running else 0) if e.get("kind") == "exercise" else None,
                      e.get("pounds"), e.get("source"),
                      1 if ai.get("proposed") else 0, 1 if ai.get("edited") else 0))
-        tags += [(e.get("id"), t) for t in entry_tags]
-    conn.executemany("INSERT INTO entries VALUES (%s)" % ",".join("?" * 19), rows)
-    conn.executemany("INSERT INTO entry_tags VALUES (?, ?)", tags)
+        links += [(e.get("id"), l.get("id"), l.get("amount")) for l in (e.get("goals") or [])]
+    conn.executemany("INSERT INTO entries VALUES (%s)" % ",".join("?" * 15), rows)
+    conn.executemany("INSERT INTO goals VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     [(g["id"], n, g["name"], g["kind"], g.get("target"), g["unit"], g.get("direction"),
+                       g.get("counts") or "", g.get("rule"), g.get("since")) for n, g in enumerate(goals, 1)])
+    conn.executemany("INSERT INTO entry_goals VALUES (?, ?, ?)", links)
     conn.commit()
     lock(conn)
     return conn
@@ -206,20 +202,13 @@ def glance(conn: sqlite3.Connection) -> str:
     return " ".join(parts)
 
 
-def system_prompt(conn, now: str, plan: dict | None, plan_rules: str) -> str:
+def system_prompt(conn, now: str, goals: list[dict]) -> str:
     day = dt.date.fromisoformat(now[:10])
     week_start = day - dt.timedelta(days=day.weekday())
-    if plan and plan.get("start_date"):
-        plan_line = ("The plan started on %s (day 1). Today is day %s of %s, plan week %s; this week's aerobic "
-                     "target is %s minutes. Fasting retest: %s."
-                     % (plan["start_date"], plan.get("day"), plan.get("days", 90), plan.get("week"),
-                        plan.get("aerobic_target"), plan.get("retest")))
-    else:
-        plan_line = "The plan's start date has not been set yet."
     return SYSTEM_PROMPT.format(
         now=now, weekday=WEEKDAYS[day.weekday()], today=day.isoformat(), week_start=week_start.isoformat(),
-        week_end=(week_start + dt.timedelta(days=6)).isoformat(), plan_line=plan_line, max_rows=MAX_ROWS,
-        schema=SCHEMA, glance=glance(conn), plan_rules=plan_rules.strip())
+        week_end=(week_start + dt.timedelta(days=6)).isoformat(), max_rows=MAX_ROWS,
+        schema=SCHEMA, glance=glance(conn), goals=claude_ai.goals_text(goals))
 
 
 def user_message(question: str, history: list[dict]) -> str:
@@ -234,13 +223,12 @@ def user_message(question: str, history: list[dict]) -> str:
 
 # ---------- entry point ----------
 
-def answer(*, question: str, history: list[dict], entries: list[dict], plan: dict | None, plan_rules: str,
-           now: str) -> dict:
+def answer(*, question: str, history: list[dict], entries: list[dict], goals: list[dict], now: str) -> dict:
     """{"answer", "queries", "elapsed_ms"} for one question. Raises claude_ai.ClaudeError."""
     started = time.monotonic()
-    conn = build_copy(entries, (plan or {}).get("start_date"))
+    conn = build_copy(entries, goals)
     try:
-        text, queries = claude_ai.ask(system_prompt(conn, now, plan, plan_rules),
+        text, queries = claude_ai.ask(system_prompt(conn, now, goals),
                                       user_message(question, history[-HISTORY_TURNS:]),
                                       run_sql=lambda q: run_sql(conn, q))
     finally:
