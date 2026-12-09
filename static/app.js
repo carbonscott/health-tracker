@@ -435,7 +435,7 @@
     var SAY = { on: 'on plan', off: 'off plan', due: 'due today', missed: 'missed', plan: 'planned', none: 'nothing' };
     ((w && w.rows) || []).forEach(function (r) {
       var said = r.days.map(function (d, i) { return NAMES[i] + ' ' + SAY[d]; }).join(', ');
-      var row = h('div', { class: 'grid-row r', role: 'listitem', 'aria-label': r.name + ', ' + r.total + '. ' + said }, [
+      var row = h('div', { class: 'grid-row wk-row', role: 'listitem', 'aria-label': r.name + ', ' + r.total + '. ' + said }, [
         h('div', { class: 'col' }, [h('span', { style: 'font-size: 14px; line-height: 20px; font-weight: 600', text: r.name }),
           h('span', { class: 'num', style: 'font-size: 12px; line-height: 16px; color: #4A5852', text: r.total })])
       ]);
