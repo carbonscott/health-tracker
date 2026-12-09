@@ -74,7 +74,7 @@ def week_summary(conn, now):
     start = plan.get_start_date(conn)
     start_d = dt.date.fromisoformat(start) if start else None
     plan_week = plan.plan_week_of(start, today)
-    target_aerobic = plan.aerobic_target(plan_week)
+    targets = {key: plan.target(conn, key, plan_week) for key, _name in ROW_NAMES}
 
     log = entries.list_entries(conn, days[0].isoformat(), days[-1].isoformat())
     by_day = {d: [] for d in days}
@@ -124,22 +124,26 @@ def week_summary(conn, now):
 
         if key == "aerobic":
             count = sum(e.get("minutes") or 0 for e in counted)
-            target, total = target_aerobic, "%d of %d min" % (count, target_aerobic)
+            target = targets["aerobic"]
+            total = "%d of %d min" % (count, target)
         elif key == "strength":
             count = len(counted)
-            target, total = 2, "%d of 2 sessions" % count
+            target = targets["strength"]
+            total = "%d of %d sessions" % (count, target)
         elif key == "dinner_walk":
             count = len({e["at"][:10] for e in counted})
-            target, total = 7, "%d of 7 days" % count
+            target = targets["dinner_walk"]
+            total = "%d of %d days" % (count, target)
         elif key == "fatty_fish":
             count = len(counted)
-            target, total = 2, "%d of 2 servings" % count
+            target = targets["fatty_fish"]
+            total = "%d of %d servings" % (count, target)
         elif key == "sugary_drinks":
             count = len(counted)
-            target, total = 0, "%d this week" % count
+            target, total = targets["sugary_drinks"], "%d this week" % count
         else:
             count = len(counted)
-            target, total = 0, "%d drink%s" % (count, "" if count == 1 else "s")
+            target, total = targets["alcohol"], "%d drink%s" % (count, "" if count == 1 else "s")
         rows.append({"key": key, "name": name, "count": count, "target": target, "total": total, "days": states})
 
     return {"week_start": monday.isoformat(), "today": today.isoformat(), "plan_week": plan_week,

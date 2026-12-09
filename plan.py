@@ -17,7 +17,27 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS plan_targets (
+    row_key   TEXT NOT NULL,              -- a row of the week: aerobic, strength, dinner_walk, ...
+    from_week INTEGER NOT NULL,           -- first plan week this target holds for
+    to_week   INTEGER,                    -- last plan week, NULL for every week after
+    target    INTEGER NOT NULL,
+    unit      TEXT NOT NULL,
+    PRIMARY KEY (row_key, from_week)
+);
 """
+
+# spec/plan.md, "Progression by plan week" and "The six rows of the week": row, from week, to week, target, unit
+TARGETS = [
+    ("aerobic", 1, 2, 100, "min"),
+    ("aerobic", 3, 8, 150, "min"),
+    ("aerobic", 9, None, 200, "min"),
+    ("strength", 1, None, 2, "sessions"),
+    ("dinner_walk", 1, None, 7, "days"),
+    ("fatty_fish", 1, None, 2, "servings"),
+    ("sugary_drinks", 1, None, 0, "drinks"),
+    ("alcohol", 1, None, 0, "drinks"),
+]
 
 # Weekday numbers: Monday is 0.
 EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
@@ -41,6 +61,8 @@ MONTHS = ["January", "February", "March", "April", "May", "June", "July", "Augus
 
 def init_db(conn):
     conn.executescript(SCHEMA)
+    conn.executemany("INSERT OR IGNORE INTO plan_targets (row_key, from_week, to_week, target, unit) "
+                     "VALUES (?, ?, ?, ?, ?)", TARGETS)
 
 
 def get_setting(conn, key):
@@ -80,7 +102,25 @@ def plan_week_of(start_date, date):
     return days // 7 + 1 if days >= 0 else 0
 
 
-def aerobic_target(plan_week):
+def target(conn, row_key, plan_week):
+    """The weekly target of a row of the week for a plan week, from the table plan_targets."""
+    w = max(plan_week or 1, 1)
+    row = None
+    if conn is not None:
+        row = conn.execute("SELECT target FROM plan_targets WHERE row_key = ? AND from_week <= ? "
+                           "AND (to_week IS NULL OR to_week >= ?) ORDER BY from_week DESC LIMIT 1",
+                           (row_key, w, w)).fetchone()
+    if row is not None:
+        return row[0]
+    for key, lo, hi, value, _unit in TARGETS:
+        if key == row_key and lo <= w and (hi is None or w <= hi):
+            return value
+    return None
+
+
+def aerobic_target(plan_week, conn=None):
+    if conn is not None:
+        return target(conn, "aerobic", plan_week)
     w = plan_week or 1
     if w <= 2:
         return 100
@@ -116,7 +156,7 @@ def plan_info(conn, now):
         "days": PLAN_DAYS,
         "retest": retest_text(start),
         "retest_date": retest_date(start),
-        "aerobic_target": aerobic_target(week),
+        "aerobic_target": aerobic_target(week, conn),
     }
 
 
