@@ -47,7 +47,7 @@ _CHOICE = {
     "properties": {
         "question": {"type": "string"},
         "guess": {"type": "integer", "minimum": 0, "description": "index of the option already applied to the entry"},
-        "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {
+        "options": {"type": "array", "description": "2 to 4 options", "items": {
             "type": "object", "additionalProperties": False, "required": ["label", "patch"],
             "properties": {"label": {"type": "string"}, "patch": _PATCH}}},
     },
@@ -56,7 +56,7 @@ OUTPUT_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["reading", "proposals"],
     "properties": {
         "reading": {"type": "string"},
-        "proposals": {"type": "array", "maxItems": MAX_PROPOSALS, "items": {
+        "proposals": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["op", "why"],
             "properties": {
                 "op": {"type": "string", "enum": ["create", "update"]},
