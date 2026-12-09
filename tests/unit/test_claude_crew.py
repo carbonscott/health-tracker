@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 import ask_ai  # noqa: E402
 import claude_ai  # noqa: E402
 import entries  # noqa: E402
+import goals  # noqa: E402
 import propose_api  # noqa: E402
 
 
@@ -90,21 +91,33 @@ class StubTest(unittest.TestCase):
 
 class ReadOnlyCopyTest(unittest.TestCase):
     def setUp(self):
+        fish = {"id": 4, "name": "Fish", "kind": "more", "target": 2, "unit": "servings", "direction": None,
+                "counts": "Salmon, sardines, mackerel or trout.", "rule": "At least 2 servings a week", "since": "2026-12-07"}
+        brisk = {"id": 1, "name": "Brisk walking", "kind": "more", "target": 150, "unit": "min", "direction": None,
+                 "counts": "", "rule": "At least 150 min a week", "since": "2026-12-07"}
         self.conn = ask_ai.build_copy([
             {"id": 1, "kind": "meal", "at": "2026-12-09T12:25", "title": "Salmon sashimi",
-             "tags": ["fatty_fish", "refined_carbs:small"], "source": "typed", "ai": None},
+             "tags": ["fatty_fish"], "goals": [{"id": 4, "amount": 1, "name": "Fish"}], "source": "typed", "ai": None},
             {"id": 2, "kind": "exercise", "at": "2026-12-07T18:20", "title": "Brisk walk, 18 min",
              "counts_as": "aerobic", "minutes": 18, "running": False, "source": "typed",
-             "ai": {"proposed": True, "edited": True}},
-        ], "2026-12-07")
+             "goals": [{"id": 1, "amount": 18}], "ai": {"proposed": True, "edited": True}},
+        ], [fish, brisk])
         self.addCleanup(self.conn.close)
 
     def test_reads_work(self):
-        text, err = ask_ai.run_sql(self.conn, "SELECT weekday, plan_week, ai_edited FROM entries WHERE id = 2")
+        text, err = ask_ai.run_sql(self.conn, "SELECT weekday, week_start, ai_edited FROM entries WHERE id = 2")
         self.assertFalse(err)
-        self.assertIn("Monday | 1 | 1", text)
-        text, err = ask_ai.run_sql(self.conn, "SELECT count(*) FROM entry_tags WHERE tag = 'fatty_fish'")
-        self.assertIn("\n1", text)
+        self.assertIn("Monday | 2026-12-07 | 1", text)
+        text, err = ask_ai.run_sql(self.conn, "SELECT g.name, sum(l.amount) FROM entry_goals l JOIN goals g ON g.id = l.goal_id "
+                                              "GROUP BY g.name ORDER BY g.name")
+        self.assertIn("Brisk walking | 18", text)
+        self.assertIn("Fish | 1", text)
+        text, err = ask_ai.run_sql(self.conn, "SELECT name FROM goals ORDER BY position")
+        self.assertIn("Fish\nBrisk walking", text, "the goals keep the user's order")
+
+    def test_what_v2_stored_for_its_plan_is_not_in_the_copy(self):
+        for q in ("SELECT tags FROM entries", "SELECT counts_as FROM entries", "SELECT * FROM entry_tags"):
+            self.assertTrue(ask_ai.run_sql(self.conn, q)[1], q)
 
     def test_writes_are_refused(self):
         for q in ("DELETE FROM entries", "UPDATE entries SET title = 'x'", "DROP TABLE entries",
@@ -120,16 +133,18 @@ class ProposalCheckTest(unittest.TestCase):
         self.conn = sqlite3.connect(":memory:")
         self.conn.row_factory = sqlite3.Row
         entries.init_db(self.conn)
+        goals.init_db(self.conn)
+        self.carbs = goals.create_goal(self.conn, {"name": "Refined carbs", "kind": "less", "target": 3,
+                                                   "unit": "big portions"}, "2026-12-07")
         self.walk = entries.create_entry(self.conn, {"kind": "exercise", "at": "2026-12-07T18:20",
-                                                     "title": "Brisk walk, 15 min", "counts_as": "aerobic",
-                                                     "minutes": 15})
+                                                     "title": "Brisk walk, 15 min", "minutes": 15})
 
     def check(self, proposals):
         return propose_api.check_answer(self.conn, {"reading": " r ", "proposals": proposals},
                                         default_at="2026-12-09T12:25", now="2026-12-09T12:31")
 
     def test_a_create_without_a_time_gets_the_default(self):
-        out = self.check([{"op": "create", "entry": {"kind": "drink", "title": "Water", "tags": []}, "why": "w"}])
+        out = self.check([{"op": "create", "entry": {"kind": "drink", "title": "Water", "goals": []}, "why": "w"}])
         self.assertEqual(out["proposals"][0]["entry"]["at"], "2026-12-09T12:25")
         self.assertEqual(out["reading"], "r")
 
@@ -143,19 +158,33 @@ class ProposalCheckTest(unittest.TestCase):
         out = self.check([{"op": "delete", "id": self.walk["id"]},
                           {"op": "update", "id": self.walk["id"], "patch": {}},
                           {"op": "update", "id": "1", "patch": {"minutes": 2}},
-                          {"op": "create", "entry": {"kind": "meal", "title": "x", "tags": ["added_sugar:none", "added_sugar:high"]}},
+                          {"op": "create", "entry": {"kind": "meal", "title": " "}},
                           "nonsense"])
         self.assertEqual((out["dropped"], out["proposals"]), (5, []))
 
     def test_choice_guess_follows_its_option(self):
-        entry = {"kind": "meal", "at": "2026-12-09T12:25", "title": "Rice", "tags": ["refined_carbs:small"]}
-        opts = [{"label": "Bad", "patch": {"tags": ["nope"]}},
-                {"label": "Small", "patch": {"tags": ["refined_carbs:small"]}},
-                {"label": "Large", "patch": {"tags": ["refined_carbs:large"]}}]
-        c = propose_api.check_choice({"question": "How much?", "guess": 1, "options": opts}, entry, "2026-12-09T12:31")
+        entry = {"kind": "meal", "at": "2026-12-09T12:25", "title": "Rice, half bowl", "goals": []}
+        goal_list = goals.list_goals(self.conn)
+        opts = [{"label": "Bad", "patch": {"title": ""}},
+                {"label": "Small", "patch": {"title": "Rice, half bowl", "goals": []}},
+                {"label": "Large", "patch": {"title": "Rice, full bowl", "goals": [{"id": self.carbs["id"], "amount": 1},
+                                                                                  {"id": 987654, "amount": 1}]}}]
+        c = propose_api.check_choice(self.conn, {"question": "How much?", "guess": 1, "options": opts}, entry,
+                                     "2026-12-09T12:31", goal_list)
         self.assertEqual((c["guess"], [o["label"] for o in c["options"]]), (0, ["Small", "Large"]))
-        self.assertIsNone(propose_api.check_choice({"question": "How much?", "guess": 0, "options": opts},
-                                                   entry, "2026-12-09T12:31"))
+        self.assertEqual(c["options"][1]["patch"]["goals"], [{"id": self.carbs["id"], "amount": 1}],
+                         "a link to a goal that does not exist is taken off an option")
+        self.assertIsNone(propose_api.check_choice(self.conn, {"question": "How much?", "guess": 0, "options": opts},
+                                                   entry, "2026-12-09T12:31", goal_list))
+
+    def test_with_no_goals_a_proposal_has_no_links_and_no_line(self):
+        self.conn.execute("DELETE FROM goals")
+        out = self.check([{"op": "create", "entry": {"kind": "meal", "title": "Oatmeal", "line": "Good start.",
+                                                      "goals": [{"id": 1, "amount": 1}]}, "why": "w"},
+                          {"op": "update", "id": self.walk["id"], "patch": {"minutes": 18, "line": "Well done."}, "why": "w"}])
+        create, update = out["proposals"]
+        self.assertEqual((create["entry"]["goals"], create["entry"]["line"]), ([], ""))
+        self.assertNotIn("line", update["patch"])
 
 
 if __name__ == "__main__":

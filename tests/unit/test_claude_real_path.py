@@ -102,7 +102,7 @@ class RealPathTest(unittest.TestCase):
 
     def test_a_question_gets_one_read_only_sql_tool(self):
         conn = ask_ai.build_copy([{"id": 1, "kind": "meal", "at": "2026-12-09T12:25", "title": "Oatmeal",
-                                   "tags": [], "source": "typed", "ai": None}], None)
+                                   "goals": [], "source": "typed", "ai": None}], [])
         self.addCleanup(conn.close)
 
         async def script(options, content):
