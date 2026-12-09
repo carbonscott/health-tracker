@@ -218,6 +218,7 @@
     show($('t-sub'), !!$('t-sub').textContent);
     var open = card('first-open');
     show(open, first);
+    show($('t-ask'), !first || (t.entries || []).length > 0);
     $('tr-goals').textContent = first ? 'None yet' : plural(goals.length, 'goal', 'goals');
     $('tr-rems').textContent = (APP.reminders || []).length ? plural(APP.reminders.length, 'reminder', 'reminders') : 'None yet';
     renderReminder();

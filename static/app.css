@@ -243,3 +243,4 @@ a.ask-link:hover { color: #14211C; }
 .btn.add { min-width: 72px; border: 1px solid #0B5D6B; background: #FFFFFF; color: #0B5D6B; }
 .link-row { display: flex; align-items: center; gap: 8px; }
 .link-row .input { width: 96px; }
+.rem-top a { flex: none; white-space: nowrap; }
