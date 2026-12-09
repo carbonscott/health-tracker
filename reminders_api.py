@@ -32,6 +32,27 @@ CREATE TABLE IF NOT EXISTS reminder_skips (
 """
 
 TITLE_MAX = 200
+
+# What the reminder card on Today shows for a plan default: a short heading and one line of detail,
+# for weeks 1 and 2, then from week 3 (spec/plan.md, "Exercise" and "Diet priorities").
+CARD = {
+    "walk": ("After-dinner walk",
+             "10 to 15 minutes at an easy pace. It blunts the rise in triglycerides and glucose after a meal.",
+             None),
+    "aerobic": ("Brisk walk or cycling",
+                "20 minutes, brisk: you can talk in full sentences but not sing.",
+                "30 minutes, brisk: you can talk in full sentences but not sing."),
+    "strength": ("Strength circuit",
+                 "One round, 10 to 15 reps each: chair squats, push-ups, backpack rows, lunges, glute bridges, a plank.",
+                 "2 to 3 rounds, 10 to 15 reps each: chair squats, push-ups, backpack rows, lunges, glute bridges, a plank."),
+    "long": ("Longer aerobic session",
+             "45 minutes of brisk walking or cycling. How often matters more than how hard.",
+             "45 to 60 minutes of brisk walking or cycling. How often matters more than how hard."),
+    "fish": ("Fatty fish",
+             "About 100 g, or 6 to 8 slices of sashimi: salmon, mackerel, sardines, herring. Two servings a week.",
+             None),
+    "weigh": ("Weigh in", "Same scale, each morning before breakfast.", None),
+}
 DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
@@ -67,6 +88,10 @@ def _shape(row, plan_week):
     key = row["key"]
     days = json.loads(row["days"])
     title = plan.reminder_title(key, plan_week) if key else row["title"]
+    heading, detail = title, ""
+    if key in CARD:
+        heading, early, later = CARD[key]
+        detail = later if later and (plan_week or 0) >= 3 else early
     return {
         "id": row["id"],
         "key": key,
@@ -76,6 +101,8 @@ def _shape(row, plan_week):
         "days": days,
         "enabled": bool(row["enabled"]),
         "when": "%s, %s" % (days_text(days), _clock(row["time"])),
+        "heading": heading,
+        "detail": detail,
     }
 
 
