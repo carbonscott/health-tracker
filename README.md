@@ -35,10 +35,11 @@ and that you run them as the user `exedev`.
 
    (With uv instead: `uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt`.)
 
-2. Install Claude Code for the user `exedev`, so that it is at `/home/exedev/.local/bin/claude`,
-   and sign in once:
+2. Claude Code is installed for the user `exedev` at `/home/exedev/.local/bin/claude` (the
+   service puts that folder on its `PATH`). Check it, then sign in once:
 
    ```sh
+   /home/exedev/.local/bin/claude --version
    claude auth login
    ```
 
@@ -59,6 +60,23 @@ and that you run them as the user `exedev`.
    | `HOST` | address to listen on | `127.0.0.1` |
    | `HEALTH_DATA_DIR` | the data folder, created when missing | `data/` in the checkout |
    | `HEALTH_CLAUDE_STUB` | a JSON file that stands in for Claude (tests, offline work; see `spec/claude-stub.md`) | not set: real Claude |
+   | `HEALTH_PROPOSE_MODEL`, `HEALTH_ASK_MODEL` | the Claude model for proposals and for questions | `sonnet` |
+   | `HEALTH_PROPOSE_EFFORT`, `HEALTH_ASK_EFFORT` | Claude Code's effort level (`low` ... `max`) | `low` for proposals, Claude Code's own for questions |
+
+## How Claude runs
+
+`claude_ai.py` is the one place that talks to Claude. It runs the installed, unmodified Claude
+Code through the Claude Agent SDK: in an empty temporary folder, with no built-in tools, none of
+your personal Claude Code settings, and no saved transcript.
+
+- Tell Claude and photos (`propose_ai.py`): Claude gets the plan (`spec/plan.md`), the time, the
+  log of the last 48 hours with ids, your words and the photo (shrunk to 1024 px in memory), and
+  must answer with JSON that matches a schema. The server checks every proposal again with the
+  rules a hand-made entry must pass. A proposal has 45 seconds.
+- Ask (`ask_ai.py`): Claude's only tool runs one read-only SQL statement on an in-memory copy of
+  the log; it never sees the database file.
+- When Claude is signed out, at its usage limit, or does not answer in time, Tell Claude, photos
+  and Ask say so (and how to fix it); entries you add by hand still save.
 
 ## Run it as a service
 
@@ -95,6 +113,7 @@ Claude replaced by a stub, so they need neither the network nor a sign-in:
 ```sh
 python3 -m unittest discover -s tests/acceptance
 python3 -m unittest discover -s tests/statements
+python3 -m unittest discover -s tests/unit
 ```
 
 ## What it keeps, and where
