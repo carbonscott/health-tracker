@@ -1,5 +1,5 @@
 [Unit]
-Description=Health tracker (a private 90-day plan log, with Claude proposing entries)
+Description=Health tracker (a private log of your own goals, with Claude proposing entries)
 After=network-online.target
 Wants=network-online.target
 
